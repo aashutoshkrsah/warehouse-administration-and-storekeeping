@@ -144,3 +144,24 @@ Open `http://localhost:4200` in your browser and sign in.
 
 ### Use Case Diagram
 ![Use Case Diagram](docs/screenshots/use-case-diagram.png)
+
+---
+
+## Live Application Screenshots (`http://localhost:4200`)
+
+All screenshots below were captured from the live Angular 19 + Spring Boot 3.4.5 + MySQL 8.0 application in [`docs/screenshots/`](docs/screenshots/).
+
+| View | Screenshot |
+|---|---|
+| **Login Page** | ![Login Page](docs/screenshots/01-login.png) |
+| **Admin Dashboard (Inventory Controller)** | ![Admin Dashboard](docs/screenshots/02-dashboard-admin.png) |
+| **Storekeeper Dashboard (Daily Operations)** | ![Storekeeper Dashboard](docs/screenshots/11-dashboard-storekeeper.png) |
+| **Inventory Items List** | ![Inventory Items](docs/screenshots/03-items-list.png) |
+| **Add Inventory Item Dialog (Validation)** | ![Add Item Dialog](docs/screenshots/04-item-create-dialog.png) |
+| **Delete Item Confirmation Dialog** | ![Delete Item Dialog](docs/screenshots/12-item-delete-dialog.png) |
+| **Warehouses Management** | ![Warehouses](docs/screenshots/05-warehouses.png) |
+| **Stock Receipts (Live Stock Preview)** | ![Stock Receipts](docs/screenshots/06-stock-receipts.png) |
+| **Stock Issues (Availability Guard)** | ![Stock Issues](docs/screenshots/07-stock-issues.png) |
+| **Stock Movement History Ledger** | ![Stock Movements](docs/screenshots/08-stock-movements.png) |
+| **Inventory Reports** | ![Reports](docs/screenshots/09-reports.png) |
+| **User Management (Admin Only)** | ![User Management](docs/screenshots/10-user-management.png) |
