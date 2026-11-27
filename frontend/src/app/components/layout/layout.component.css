@@ -195,7 +195,13 @@
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.navbar-right > button[mat-icon-button] {
+  flex-shrink: 0;
+  overflow: visible;
 }
 
 .sidebar-logout-btn {

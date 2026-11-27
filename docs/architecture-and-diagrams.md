@@ -18,7 +18,7 @@ flowchart TB
     end
 
     subgraph Database["MySQL 8.0 InnoDB"]
-        Tables[("7 Tables: categories, items, warehouses,\nsuppliers, stock_receipts, stock_issues, stock_movements")]
+        Tables[("8 Tables: categories, items, warehouses, suppliers,\nstock_receipts, stock_issues, stock_movements, users")]
     end
 
     Services -- "HTTP / JSON REST API" --> Controllers
@@ -90,6 +90,16 @@ erDiagram
         int quantity
         date movement_date
         varchar reference_no
+    }
+    USERS {
+        bigint user_id PK
+        varchar full_name
+        varchar username UK
+        varchar email UK
+        varchar password_hash
+        varchar role
+        boolean active
+        datetime created_at
     }
 ```
 

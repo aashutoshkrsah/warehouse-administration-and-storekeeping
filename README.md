@@ -131,3 +131,16 @@ Open `http://localhost:4200` in your browser and sign in.
   - [API Documentation](docs/api-documentation.md)
   - [Architecture, ER & Use Case Diagrams](docs/architecture-and-diagrams.md)
   - [Verification & Test Report](docs/test-report.md)
+
+---
+
+## Architecture & Database Diagrams
+
+### Entity-Relationship (ER) Diagram
+![Entity-Relationship Diagram](docs/screenshots/er-diagram.png)
+
+### Three-Tier Architecture
+![Three-Tier Architecture](docs/screenshots/architecture-diagram.png)
+
+### Use Case Diagram
+![Use Case Diagram](docs/screenshots/use-case-diagram.png)
