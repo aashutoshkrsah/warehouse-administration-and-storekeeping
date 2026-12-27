@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: warehouse-inventory
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      # Fill these in the Render dashboard (never commit real values).
+      # DB_URL example (Aiven/TiDB MySQL):
+      # jdbc:mysql://HOST:PORT/warehouse_inventory_db?useSSL=true&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Paste a NEW Base64 secret (32+ random bytes) in Render; do not reuse the local one.
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # NOTE: Render free blocks SMTP (587/465), so Gmail MAIL_* will not
+      # send mail on free. Kept here for a paid plan / future switch to
+      # an HTTPS email API (Resend/Brevo).
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: JWT_EXPIRATION_MS
+        value: "86400000"
+      - key: JWT_REMEMBER_ME_MS
+        value: "604800000"

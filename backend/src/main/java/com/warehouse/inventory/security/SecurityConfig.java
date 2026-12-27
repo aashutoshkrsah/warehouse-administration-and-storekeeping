@@ -87,6 +87,8 @@ public class SecurityConfig {
                         // Daily Operations, Stock, Movements, Reports, Dashboard: ADMIN & STOREKEEPER
                         .requestMatchers("/api/stock-receipts/**", "/api/stock-issues/**", "/api/stock/**", "/api/movements/**", "/api/reports/**", "/api/dashboard/**").hasAnyRole("ADMIN", "STOREKEEPER")
 
+                        // Angular static files + SPA routes (API rules above still apply first)
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
