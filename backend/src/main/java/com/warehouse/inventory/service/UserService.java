@@ -4,15 +4,19 @@ import com.warehouse.inventory.dto.CreateUserRequest;
 import com.warehouse.inventory.dto.ResetPasswordRequest;
 import com.warehouse.inventory.dto.UpdateUserRequest;
 import com.warehouse.inventory.dto.UserResponse;
+import com.warehouse.inventory.dto.WarehouseAccessDto;
 import com.warehouse.inventory.entity.PasswordResetToken;
 import com.warehouse.inventory.entity.Role;
 import com.warehouse.inventory.entity.User;
+import com.warehouse.inventory.entity.Warehouse;
 import com.warehouse.inventory.exception.BadRequestException;
 import com.warehouse.inventory.exception.DuplicateResourceException;
 import com.warehouse.inventory.exception.ReferentialIntegrityException;
 import com.warehouse.inventory.exception.ResourceNotFoundException;
 import com.warehouse.inventory.repository.PasswordResetTokenRepository;
 import com.warehouse.inventory.repository.UserRepository;
+import com.warehouse.inventory.repository.WarehouseRepository;
+import com.warehouse.inventory.repository.WarehouseViewPermissionRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,17 +36,23 @@ public class UserService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
+    private final WarehouseRepository warehouseRepository;
+    private final WarehouseViewPermissionRepository permissionRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordResetTokenRepository tokenRepository;
     private final EmailService emailService;
 
     public UserService(
             UserRepository userRepository,
+            WarehouseRepository warehouseRepository,
+            WarehouseViewPermissionRepository permissionRepository,
             PasswordEncoder passwordEncoder,
             PasswordResetTokenRepository tokenRepository,
             EmailService emailService
     ) {
         this.userRepository = userRepository;
+        this.warehouseRepository = warehouseRepository;
+        this.permissionRepository = permissionRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenRepository = tokenRepository;
         this.emailService = emailService;
@@ -51,20 +61,23 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<UserResponse> getAll(String search, Role role, Boolean active) {
         String searchLower = search != null ? search.trim().toLowerCase(Locale.ROOT) : "";
-        return userRepository.findAllByOrderByUserIdAsc().stream()
+        return userRepository.findAllWithWarehouseOrderByUserIdAsc().stream()
                 .filter(u -> role == null || u.getRole() == role)
                 .filter(u -> active == null || u.isActive() == active)
                 .filter(u -> searchLower.isEmpty()
                         || u.getFullName().toLowerCase(Locale.ROOT).contains(searchLower)
                         || u.getUsername().toLowerCase(Locale.ROOT).contains(searchLower)
-                        || u.getEmail().toLowerCase(Locale.ROOT).contains(searchLower))
+                        || u.getEmail().toLowerCase(Locale.ROOT).contains(searchLower)
+                        || (u.getAssignedWarehouse() != null && u.getAssignedWarehouse().getWarehouseName().toLowerCase(Locale.ROOT).contains(searchLower)))
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public UserResponse getById(Long id) {
-        return toResponse(findEntity(id));
+        User user = userRepository.findByIdWithWarehouse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        return toResponse(user);
     }
 
     @Transactional
@@ -78,6 +91,8 @@ public class UserService {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException("Email '" + email + "' is already registered.");
         }
+
+        Warehouse assignedWarehouse = resolveAssignedWarehouse(request.getRole(), request.getAssignedWarehouseId());
 
         String rawPassword = request.getPassword();
         if (rawPassword == null || rawPassword.isBlank()) {
@@ -98,6 +113,7 @@ public class UserService {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setRole(request.getRole());
+        user.setAssignedWarehouse(assignedWarehouse);
         user.setActive(request.isActive());
 
         User saved = userRepository.save(user);
@@ -112,7 +128,8 @@ public class UserService {
 
     @Transactional
     public UserResponse update(Long id, UpdateUserRequest request, String actingUsername) {
-        User user = findEntity(id);
+        User user = userRepository.findByIdWithWarehouse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
         String username = request.getUsername().trim().toLowerCase(Locale.ROOT);
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
@@ -137,18 +154,31 @@ public class UserService {
             throw new ReferentialIntegrityException("Cannot remove or deactivate the last active Admin account.");
         }
 
+        Warehouse newAssignedWarehouse = resolveAssignedWarehouse(request.getRole(), request.getAssignedWarehouseId());
+
         user.setFullName(request.getFullName().trim());
         user.setUsername(username);
         user.setEmail(email);
         user.setRole(request.getRole());
+        user.setAssignedWarehouse(newAssignedWarehouse);
         user.setActive(request.isActive());
 
-        return toResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+
+        // Clean up invalid permissions on role/warehouse reassignment
+        if (saved.getRole() == Role.ADMIN) {
+            permissionRepository.deleteAllByUserId(saved.getUserId());
+        } else if (newAssignedWarehouse != null) {
+            permissionRepository.deleteByUserIdAndWarehouseId(saved.getUserId(), newAssignedWarehouse.getWarehouseId());
+        }
+
+        return toResponse(saved);
     }
 
     @Transactional
     public UserResponse updateStatus(Long id, boolean active, String actingUsername) {
-        User user = findEntity(id);
+        User user = userRepository.findByIdWithWarehouse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
         if (user.getUsername().equalsIgnoreCase(actingUsername) && !active) {
             throw new BadRequestException("You cannot deactivate your own account.");
@@ -201,9 +231,38 @@ public class UserService {
         dto.setUsername(user.getUsername());
         dto.setEmail(user.getEmail());
         dto.setRole(user.getRole());
+        if (user.getAssignedWarehouse() != null) {
+            dto.setAssignedWarehouseId(user.getAssignedWarehouse().getWarehouseId());
+            dto.setAssignedWarehouseName(user.getAssignedWarehouse().getWarehouseName());
+        }
+        if (user.getRole() == Role.STOREKEEPER && user.getUserId() != null) {
+            List<WarehouseAccessDto> viewOnly = permissionRepository.findByUserIdWithDetails(user.getUserId()).stream()
+                    .map(p -> new WarehouseAccessDto(
+                            p.getWarehouse().getWarehouseId(),
+                            p.getWarehouse().getWarehouseName(),
+                            p.getWarehouse().getLocation(),
+                            p.getWarehouse().getCapacity(),
+                            "VIEW_ONLY"
+                    ))
+                    .toList();
+            dto.setViewOnlyWarehouses(viewOnly);
+        } else {
+            dto.setViewOnlyWarehouses(List.of());
+        }
         dto.setActive(user.isActive());
         dto.setCreatedAt(user.getCreatedAt());
         return dto;
+    }
+
+    private Warehouse resolveAssignedWarehouse(Role role, Long assignedWarehouseId) {
+        if (role == Role.ADMIN) {
+            return null;
+        }
+        if (assignedWarehouseId == null) {
+            throw new BadRequestException("Assigned warehouse is required for Storekeeper accounts.");
+        }
+        return warehouseRepository.findById(assignedWarehouseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + assignedWarehouseId));
     }
 
     private String generateTemporaryPassword() {

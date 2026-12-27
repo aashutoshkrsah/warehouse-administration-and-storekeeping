@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -33,24 +34,40 @@ public class StockIssueService {
     private final ItemRepository itemRepository;
     private final WarehouseRepository warehouseRepository;
     private final StockCalculationService stockCalculationService;
+    private final WarehouseAccessService warehouseAccessService;
 
     public StockIssueService(
             StockIssueRepository stockIssueRepository,
             StockMovementRepository stockMovementRepository,
             ItemRepository itemRepository,
             WarehouseRepository warehouseRepository,
-            StockCalculationService stockCalculationService
+            StockCalculationService stockCalculationService,
+            WarehouseAccessService warehouseAccessService
     ) {
         this.stockIssueRepository = stockIssueRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.itemRepository = itemRepository;
         this.warehouseRepository = warehouseRepository;
         this.stockCalculationService = stockCalculationService;
+        this.warehouseAccessService = warehouseAccessService;
     }
 
     @Transactional(readOnly = true)
     public List<StockIssueResponse> getAll() {
+        return getAll(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockIssueResponse> getAll(Long warehouseId) {
+        if (warehouseId != null) {
+            warehouseAccessService.assertCanViewWarehouse(warehouseId);
+        }
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
         return stockIssueRepository.findAllWithDetails().stream()
+                .filter(i -> authorizedWarehouseIds == null || authorizedWarehouseIds.contains(i.getWarehouse().getWarehouseId()))
+                .filter(i -> warehouseId == null || i.getWarehouse().getWarehouseId().equals(warehouseId))
                 .map(i -> toResponse(i, null))
                 .toList();
     }
@@ -59,6 +76,7 @@ public class StockIssueService {
     public StockIssueResponse getById(Long id) {
         StockIssue issue = stockIssueRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock issue not found with id: " + id));
+        warehouseAccessService.assertCanViewWarehouse(issue.getWarehouse().getWarehouseId());
         long currentStock = stockCalculationService.getAvailableStock(
                 issue.getItem().getItemId(),
                 issue.getWarehouse().getWarehouseId()
@@ -68,6 +86,8 @@ public class StockIssueService {
 
     @Transactional
     public StockIssueResponse createIssue(StockIssueRequest request) {
+        warehouseAccessService.assertCanManageWarehouse(request.getWarehouseId());
+
         if (request.getQuantity() == null || request.getQuantity() <= 0) {
             throw new BadRequestException("Quantity must be greater than zero.");
         }

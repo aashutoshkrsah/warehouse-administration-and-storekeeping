@@ -17,6 +17,7 @@ public class CustomUserDetails implements UserDetails {
     private final String email;
     private final String passwordHash;
     private final Role role;
+    private final Long assignedWarehouseId;
     private final boolean active;
 
     public CustomUserDetails(User user) {
@@ -26,6 +27,7 @@ public class CustomUserDetails implements UserDetails {
         this.email = user.getEmail();
         this.passwordHash = user.getPasswordHash();
         this.role = user.getRole();
+        this.assignedWarehouseId = user.getAssignedWarehouse() != null ? user.getAssignedWarehouse().getWarehouseId() : null;
         this.active = user.isActive();
     }
 
@@ -43,6 +45,10 @@ public class CustomUserDetails implements UserDetails {
 
     public Role getRole() {
         return role;
+    }
+
+    public Long getAssignedWarehouseId() {
+        return assignedWarehouseId;
     }
 
     @Override

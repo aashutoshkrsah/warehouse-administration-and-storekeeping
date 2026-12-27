@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -9,6 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { DashboardService } from '../../services/dashboard.service';
 import { ReportService } from '../../services/report.service';
 import { AuthService } from '../../services/auth.service';
+import { WarehouseContextService } from '../../services/warehouse-context.service';
 import {
   DashboardSummary,
   LowStockAlert,
@@ -48,6 +49,7 @@ export class DashboardComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
   private readonly reportService = inject(ReportService);
   readonly authService = inject(AuthService);
+  readonly warehouseContext = inject(WarehouseContextService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -109,21 +111,27 @@ export class DashboardComponent implements OnInit {
     };
   });
 
-  ngOnInit(): void {
-    this.loadDashboard();
+  constructor() {
+    effect(() => {
+      this.warehouseContext.selectedWarehouseId();
+      this.loadDashboard();
+    });
   }
 
+  ngOnInit(): void {}
+
   loadDashboard(): void {
+    const selectedWarehouseId = this.warehouseContext.selectedWarehouseId();
     this.loading.set(true);
     this.errorMessage.set(null);
 
     forkJoin({
-      summary: this.dashboardService.getSummary(),
-      lowStock: this.dashboardService.getLowStockAlerts(),
-      recentMovements: this.dashboardService.getRecentMovements(5),
-      recentReceipts: this.dashboardService.getRecentReceipts(5),
-      recentIssues: this.dashboardService.getRecentIssues(5),
-      stockByItem: this.reportService.getStockByItemReport()
+      summary: this.dashboardService.getSummary(selectedWarehouseId),
+      lowStock: this.dashboardService.getLowStockAlerts(selectedWarehouseId),
+      recentMovements: this.dashboardService.getRecentMovements(5, selectedWarehouseId),
+      recentReceipts: this.dashboardService.getRecentReceipts(5, selectedWarehouseId),
+      recentIssues: this.dashboardService.getRecentIssues(5, selectedWarehouseId),
+      stockByItem: this.reportService.getStockByItemReport(null, selectedWarehouseId, undefined)
     }).subscribe({
       next: ({ summary, lowStock, recentMovements, recentReceipts, recentIssues, stockByItem }) => {
         this.summary.set(summary);

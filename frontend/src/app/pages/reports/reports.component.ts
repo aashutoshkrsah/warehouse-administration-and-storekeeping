@@ -25,6 +25,7 @@ import {
 import { ReportService } from '../../services/report.service';
 import { ItemService } from '../../services/item.service';
 import { WarehouseService } from '../../services/warehouse.service';
+import { AuthService } from '../../services/auth.service';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-error.util';
 
@@ -87,8 +88,10 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
               <mat-form-field appearance="outline" class="filter-field compact-field">
                 <mat-label>Warehouse</mat-label>
                 <mat-select [(ngModel)]="stockWarehouseId" (ngModelChange)="fetchStockReport()">
-                  <mat-option [value]="null">All Warehouses</mat-option>
-                  <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">{{ w.warehouseName }}</mat-option>
+                  <mat-option [value]="null">{{ authService.isAdmin() ? 'All Warehouses' : 'All Permitted Warehouses' }}</mat-option>
+                  <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+                    {{ w.warehouseName }}{{ w.accessType === 'VIEW_ONLY' ? ' (View Only)' : (authService.isStorekeeper() ? ' (My Warehouse)' : '') }}
+                  </mat-option>
                 </mat-select>
               </mat-form-field>
             </div>
@@ -164,8 +167,10 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
               <mat-form-field appearance="outline" class="filter-field compact-field">
                 <mat-label>Warehouse</mat-label>
                 <mat-select [(ngModel)]="movWarehouseId" (ngModelChange)="fetchMovementReport()">
-                  <mat-option [value]="null">All Warehouses</mat-option>
-                  <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">{{ w.warehouseName }}</mat-option>
+                  <mat-option [value]="null">{{ authService.isAdmin() ? 'All Warehouses' : 'All Permitted Warehouses' }}</mat-option>
+                  <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+                    {{ w.warehouseName }}{{ w.accessType === 'VIEW_ONLY' ? ' (View Only)' : (authService.isStorekeeper() ? ' (My Warehouse)' : '') }}
+                  </mat-option>
                 </mat-select>
               </mat-form-field>
 
@@ -251,8 +256,10 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
               <mat-form-field appearance="outline" class="filter-field compact-field">
                 <mat-label>Warehouse</mat-label>
                 <mat-select [(ngModel)]="lowWarehouseId" (ngModelChange)="fetchLowStockReport()">
-                  <mat-option [value]="null">All Warehouses</mat-option>
-                  <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">{{ w.warehouseName }}</mat-option>
+                  <mat-option [value]="null">{{ authService.isAdmin() ? 'All Warehouses' : 'All Permitted Warehouses' }}</mat-option>
+                  <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+                    {{ w.warehouseName }}{{ w.accessType === 'VIEW_ONLY' ? ' (View Only)' : (authService.isStorekeeper() ? ' (My Warehouse)' : '') }}
+                  </mat-option>
                 </mat-select>
               </mat-form-field>
 
@@ -319,6 +326,7 @@ export class ReportsComponent implements OnInit {
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly route = inject(ActivatedRoute);
+  readonly authService = inject(AuthService);
 
   selectedTabIndex = 0;
   readonly loading = signal(true);

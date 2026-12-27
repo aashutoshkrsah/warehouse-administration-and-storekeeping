@@ -15,26 +15,33 @@ export class DashboardService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/dashboard`;
 
-  getSummary(): Observable<DashboardSummary> {
-    return this.http.get<DashboardSummary>(`${this.baseUrl}/summary`);
+  getSummary(warehouseId?: number | null): Observable<DashboardSummary> {
+    let params = new HttpParams();
+    if (warehouseId) params = params.set('warehouseId', String(warehouseId));
+    return this.http.get<DashboardSummary>(`${this.baseUrl}/summary`, { params });
   }
 
-  getRecentMovements(limit = 10): Observable<StockMovement[]> {
-    const params = new HttpParams().set('limit', limit);
+  getRecentMovements(limit = 10, warehouseId?: number | null): Observable<StockMovement[]> {
+    let params = new HttpParams().set('limit', limit);
+    if (warehouseId) params = params.set('warehouseId', String(warehouseId));
     return this.http.get<StockMovement[]>(`${this.baseUrl}/recent-movements`, { params });
   }
 
-  getLowStockAlerts(): Observable<LowStockAlert[]> {
-    return this.http.get<LowStockAlert[]>(`${this.baseUrl}/low-stock`);
+  getLowStockAlerts(warehouseId?: number | null): Observable<LowStockAlert[]> {
+    let params = new HttpParams();
+    if (warehouseId) params = params.set('warehouseId', String(warehouseId));
+    return this.http.get<LowStockAlert[]>(`${this.baseUrl}/low-stock`, { params });
   }
 
-  getRecentReceipts(limit = 5): Observable<StockReceipt[]> {
-    const params = new HttpParams().set('limit', limit);
+  getRecentReceipts(limit = 5, warehouseId?: number | null): Observable<StockReceipt[]> {
+    let params = new HttpParams().set('limit', limit);
+    if (warehouseId) params = params.set('warehouseId', String(warehouseId));
     return this.http.get<StockReceipt[]>(`${this.baseUrl}/recent-receipts`, { params });
   }
 
-  getRecentIssues(limit = 5): Observable<StockIssue[]> {
-    const params = new HttpParams().set('limit', limit);
+  getRecentIssues(limit = 5, warehouseId?: number | null): Observable<StockIssue[]> {
+    let params = new HttpParams().set('limit', limit);
+    if (warehouseId) params = params.set('warehouseId', String(warehouseId));
     return this.http.get<StockIssue[]>(`${this.baseUrl}/recent-issues`, { params });
   }
 }

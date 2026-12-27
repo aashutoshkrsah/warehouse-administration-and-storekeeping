@@ -63,6 +63,21 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
             <span class="lbl">Email</span>
             <span class="val">{{ user.email }}</span>
           </div>
+          <div class="detail-row" *ngIf="user.role === 'STOREKEEPER'">
+            <span class="lbl">Assigned Warehouse</span>
+            <span class="val">{{ user.assignedWarehouseName || 'Unassigned' }} (Full Access)</span>
+          </div>
+          <div class="detail-row" *ngIf="user.role === 'STOREKEEPER'">
+            <span class="lbl">View-Only Warehouses</span>
+            <span class="val">
+              <ng-container *ngIf="user.viewOnlyWarehouses?.length; else noneViewOnly">
+                <span *ngFor="let vw of user.viewOnlyWarehouses; let last = last">
+                  {{ vw.warehouseName }}{{ last ? '' : ', ' }}
+                </span>
+              </ng-container>
+              <ng-template #noneViewOnly>None</ng-template>
+            </span>
+          </div>
           <div class="detail-row">
             <span class="lbl">Account Status</span>
             <span class="status-pill" [class.active]="user.active">{{ user.active ? 'ACTIVE' : 'INACTIVE' }}</span>

@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -20,6 +20,8 @@ import { ItemService } from '../../services/item.service';
 import { WarehouseService } from '../../services/warehouse.service';
 import { SupplierService } from '../../services/supplier.service';
 import { StockService } from '../../services/stock.service';
+import { AuthService } from '../../services/auth.service';
+import { WarehouseContextService } from '../../services/warehouse-context.service';
 import { NotificationService } from '../../services/notification.service';
 import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-error.util';
 
@@ -86,13 +88,14 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
             </button>
           </mat-form-field>
 
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Warehouse</mat-label>
             <mat-select formControlName="warehouseId" (selectionChange)="refreshStockPreview()">
-              <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+              <mat-option *ngFor="let w of operationalWarehouses()" [value]="w.warehouseId">
                 {{ w.warehouseName }}
               </mat-option>
             </mat-select>
+            <mat-hint *ngIf="authService.isStorekeeper()">Assigned warehouse</mat-hint>
             <mat-error *ngIf="form.controls.warehouseId.hasError('required')">Warehouse is required</mat-error>
           </mat-form-field>
 
@@ -165,6 +168,16 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
             <mat-label>Search receipts</mat-label>
             <mat-icon matPrefix>search</mat-icon>
             <input matInput [(ngModel)]="searchTerm" (ngModelChange)="applyFilter()" placeholder="Reference, item, warehouse, supplier..." />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="filter-field compact-field" *ngIf="warehouses().length > 1">
+            <mat-label>Warehouse History</mat-label>
+            <mat-select [(ngModel)]="historyWarehouseId" (ngModelChange)="reloadReceiptsHistory()">
+              <mat-option [value]="null">{{ authService.isAdmin() ? 'All Warehouses' : 'All Permitted Warehouses' }}</mat-option>
+              <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+                {{ w.warehouseName }}{{ w.accessType === 'VIEW_ONLY' ? ' (View Only)' : (authService.isStorekeeper() ? ' (My Warehouse)' : '') }}
+              </mat-option>
+            </mat-select>
           </mat-form-field>
         </div>
 
@@ -247,7 +260,8 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      row-gap: 14px;
+      column-gap: 10px;
     }
     .full-span { grid-column: 1 / -1; }
     .stock-preview {
@@ -290,17 +304,39 @@ export class ReceiptsComponent implements OnInit {
   private readonly stockService = inject(StockService);
   private readonly notification = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
+  readonly authService = inject(AuthService);
+  readonly warehouseContext = inject(WarehouseContextService);
 
   readonly displayedColumns = ['receiptDate', 'referenceNo', 'itemName', 'warehouseName', 'supplierName', 'quantity', 'unitCost'];
   readonly dataSource = new MatTableDataSource<StockReceipt>([]);
   readonly items = signal<Item[]>([]);
   readonly warehouses = signal<Warehouse[]>([]);
+  readonly operationalWarehouses = computed<Warehouse[]>(() => {
+    if (this.authService.isStorekeeper()) {
+      const assigned = this.warehouseContext.assignedWarehouse();
+      return assigned ? [assigned] : this.warehouses().filter(w => w.accessType !== 'VIEW_ONLY');
+    }
+    return this.warehouses();
+  });
   readonly suppliers = signal<Supplier[]>([]);
   readonly loading = signal(true);
   readonly submitting = signal(false);
   readonly formError = signal<string | null>(null);
   readonly availableBefore = signal<number | null>(null);
   searchTerm = '';
+  historyWarehouseId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      if (this.authService.isStorekeeper()) {
+        const assigned = this.warehouseContext.assignedWarehouse();
+        if (assigned && this.form.controls.warehouseId.value !== assigned.warehouseId) {
+          this.form.patchValue({ warehouseId: assigned.warehouseId });
+          this.refreshStockPreview();
+        }
+      }
+    });
+  }
 
   readonly form = this.fb.group({
     receiptDate: [new Date(), Validators.required],
@@ -340,7 +376,14 @@ export class ReceiptsComponent implements OnInit {
 
         const qItem = Number(this.route.snapshot.queryParamMap.get('itemId'));
         const qWarehouse = Number(this.route.snapshot.queryParamMap.get('warehouseId'));
-        if (qItem && qWarehouse) {
+        const assignedId = this.warehouseContext.assignedWarehouse()?.warehouseId ?? null;
+        if (this.authService.isStorekeeper() && assignedId) {
+          this.form.patchValue({
+            warehouseId: assignedId,
+            ...(qItem ? { itemId: qItem } : {})
+          });
+          if (qItem) this.onItemSelected();
+        } else if (qItem && qWarehouse) {
           this.form.patchValue({ itemId: qItem, warehouseId: qWarehouse });
           this.onItemSelected();
         }
@@ -395,9 +438,12 @@ export class ReceiptsComponent implements OnInit {
   }
 
   resetForm(): void {
+    const defaultWh = this.authService.isStorekeeper()
+      ? (this.warehouseContext.assignedWarehouse()?.warehouseId ?? null)
+      : null;
     this.form.reset({
       receiptDate: new Date(),
-      warehouseId: null,
+      warehouseId: defaultWh,
       itemId: null,
       supplierId: null,
       quantity: 1,
@@ -406,6 +452,16 @@ export class ReceiptsComponent implements OnInit {
     });
     this.availableBefore.set(null);
     this.formError.set(null);
+  }
+
+  reloadReceiptsHistory(): void {
+    this.receiptService.getAll(this.historyWarehouseId).subscribe({
+      next: rows => {
+        this.dataSource.data = rows;
+        this.applyFilter();
+      },
+      error: err => this.formError.set(extractApiErrorMessage(err))
+    });
   }
 
   applyFilter(): void {
@@ -437,9 +493,7 @@ export class ReceiptsComponent implements OnInit {
         this.submitting.set(false);
         this.form.patchValue({ quantity: 1, referenceNo: '' });
         this.refreshStockPreview();
-        this.receiptService.getAll().subscribe(rows => {
-          this.dataSource.data = rows;
-        });
+        this.reloadReceiptsHistory();
       },
       error: err => {
         const msg = extractApiErrorMessage(err);

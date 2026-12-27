@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Warehouse } from '../models/warehouse.models';
+import { Warehouse, WarehouseAccessContext } from '../models/warehouse.models';
 
 @Injectable({ providedIn: 'root' })
 export class WarehouseService {
@@ -11,6 +11,10 @@ export class WarehouseService {
 
   getAll(): Observable<Warehouse[]> {
     return this.http.get<Warehouse[]>(this.baseUrl);
+  }
+
+  getMyAccess(): Observable<WarehouseAccessContext> {
+    return this.http.get<WarehouseAccessContext>(`${this.baseUrl}/my-access`);
   }
 
   getById(id: number): Observable<Warehouse> {

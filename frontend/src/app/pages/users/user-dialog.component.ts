@@ -8,8 +8,9 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { User, UserRole } from '../../models/warehouse.models';
+import { User, UserRole, Warehouse } from '../../models/warehouse.models';
 import { UserService } from '../../services/user.service';
+import { WarehouseService } from '../../services/warehouse.service';
 import { NotificationService } from '../../services/notification.service';
 import { extractApiErrorMessage } from '../../core/utils/api-error.util';
 
@@ -116,6 +117,19 @@ function matchOptionalPasswords(group: AbstractControl): ValidationErrors | null
             <mat-option [value]="false">Inactive</mat-option>
           </mat-select>
         </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-span" subscriptSizing="dynamic" *ngIf="form.controls.role.value === 'STOREKEEPER'">
+          <mat-label>Assigned Warehouse</mat-label>
+          <mat-select formControlName="assignedWarehouseId">
+            <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+              {{ w.warehouseName }} ({{ w.location }})
+            </mat-option>
+          </mat-select>
+          <mat-hint>Every Storekeeper operates within exactly one assigned warehouse</mat-hint>
+          <mat-error *ngIf="form.controls.assignedWarehouseId.hasError('required')">
+            Assigned warehouse is required for Storekeepers
+          </mat-error>
+        </mat-form-field>
       </mat-dialog-content>
 
       <mat-dialog-actions align="end">
@@ -156,11 +170,13 @@ function matchOptionalPasswords(group: AbstractControl): ValidationErrors | null
 export class UserDialogComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly userService = inject(UserService);
+  private readonly warehouseService = inject(WarehouseService);
   private readonly notification = inject(NotificationService);
 
   readonly saving = signal(false);
   readonly hidePass = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly warehouses = signal<Warehouse[]>([]);
   readonly isEdit: boolean;
 
   readonly form = this.fb.group({
@@ -170,6 +186,7 @@ export class UserDialogComponent implements OnInit {
     password: [''],
     confirmPassword: [''],
     role: ['STOREKEEPER' as UserRole, Validators.required],
+    assignedWarehouseId: [null as number | null, Validators.required],
     active: [true, Validators.required],
     sendInviteEmail: [true]
   }, { validators: matchOptionalPasswords });
@@ -182,6 +199,28 @@ export class UserDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.warehouseService.getAll().subscribe({
+      next: list => {
+        this.warehouses.set(list);
+        if (!this.isEdit && this.form.controls.role.value === 'STOREKEEPER'
+          && !this.form.controls.assignedWarehouseId.value && list.length > 0) {
+          this.form.patchValue({ assignedWarehouseId: list[0].warehouseId ?? null });
+        }
+      },
+      error: () => this.warehouses.set([])
+    });
+
+    this.form.controls.role.valueChanges.subscribe(role => {
+      const whCtrl = this.form.controls.assignedWarehouseId;
+      if (role === 'STOREKEEPER') {
+        whCtrl.setValidators([Validators.required]);
+      } else {
+        whCtrl.clearValidators();
+        whCtrl.setValue(null);
+      }
+      whCtrl.updateValueAndValidity();
+    });
+
     if (this.isEdit && this.data) {
       this.form.clearValidators();
       this.form.patchValue({
@@ -189,8 +228,13 @@ export class UserDialogComponent implements OnInit {
         username: this.data.username,
         email: this.data.email,
         role: this.data.role,
+        assignedWarehouseId: this.data.assignedWarehouseId ?? null,
         active: this.data.active
       });
+      if (this.data.role !== 'STOREKEEPER') {
+        this.form.controls.assignedWarehouseId.clearValidators();
+      }
+      this.form.controls.assignedWarehouseId.updateValueAndValidity();
       this.form.updateValueAndValidity();
     }
   }
@@ -212,6 +256,7 @@ export class UserDialogComponent implements OnInit {
         username: (raw.username || '').trim(),
         email: (raw.email || '').trim(),
         role: raw.role || 'STOREKEEPER',
+        assignedWarehouseId: raw.role === 'STOREKEEPER' ? (raw.assignedWarehouseId ?? null) : null,
         active: Boolean(raw.active)
       }).subscribe({
         next: () => {
@@ -232,6 +277,7 @@ export class UserDialogComponent implements OnInit {
         password: raw.password?.trim() || undefined,
         confirmPassword: raw.confirmPassword?.trim() || undefined,
         role: raw.role || 'STOREKEEPER',
+        assignedWarehouseId: raw.role === 'STOREKEEPER' ? (raw.assignedWarehouseId ?? null) : null,
         active: Boolean(raw.active),
         sendInviteEmail: sendInvite
       }).subscribe({

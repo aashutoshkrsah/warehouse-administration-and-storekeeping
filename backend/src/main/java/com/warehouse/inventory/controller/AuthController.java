@@ -7,6 +7,7 @@ import com.warehouse.inventory.dto.LoginRequest;
 import com.warehouse.inventory.dto.LoginResponse;
 import com.warehouse.inventory.dto.RegisterRequest;
 import com.warehouse.inventory.dto.UserResponse;
+import com.warehouse.inventory.dto.WarehouseAccessDto;
 import com.warehouse.inventory.entity.Role;
 import com.warehouse.inventory.service.AuthService;
 import jakarta.validation.Valid;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -41,6 +43,11 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.registerStorekeeper(request));
+    }
+
+    @GetMapping("/warehouses")
+    public ResponseEntity<List<WarehouseAccessDto>> getRegistrationWarehouses() {
+        return ResponseEntity.ok(authService.getPublicWarehousesForRegistration());
     }
 
     @PostMapping("/forgot-password")

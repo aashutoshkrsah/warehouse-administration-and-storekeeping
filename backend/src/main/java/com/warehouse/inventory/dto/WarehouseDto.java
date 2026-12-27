@@ -21,6 +21,7 @@ public class WarehouseDto {
     private Integer capacity;
 
     private Long currentStockUnits;
+    private String accessType; // MANAGE or VIEW_ONLY
 
     public WarehouseDto() {
     }
@@ -63,5 +64,13 @@ public class WarehouseDto {
 
     public void setCurrentStockUnits(Long currentStockUnits) {
         this.currentStockUnits = currentStockUnits;
+    }
+
+    public String getAccessType() {
+        return accessType;
+    }
+
+    public void setAccessType(String accessType) {
+        this.accessType = accessType;
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 public class StockCalculationService {
@@ -22,15 +23,18 @@ public class StockCalculationService {
     private final StockMovementRepository stockMovementRepository;
     private final ItemRepository itemRepository;
     private final WarehouseRepository warehouseRepository;
+    private final WarehouseAccessService warehouseAccessService;
 
     public StockCalculationService(
             StockMovementRepository stockMovementRepository,
             ItemRepository itemRepository,
-            WarehouseRepository warehouseRepository
+            WarehouseRepository warehouseRepository,
+            WarehouseAccessService warehouseAccessService
     ) {
         this.stockMovementRepository = stockMovementRepository;
         this.itemRepository = itemRepository;
         this.warehouseRepository = warehouseRepository;
+        this.warehouseAccessService = warehouseAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -41,6 +45,13 @@ public class StockCalculationService {
 
     @Transactional(readOnly = true)
     public List<StockLevelResponse> getStockLevels(Long itemId, Long warehouseId, String search) {
+        if (warehouseId != null) {
+            warehouseAccessService.assertCanViewWarehouse(warehouseId);
+        }
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
+
         if (itemId != null && warehouseId != null) {
             Item item = itemRepository.findByIdWithCategory(itemId)
                     .orElseThrow(() -> new ResourceNotFoundException("Item not found with id: " + itemId));
@@ -74,6 +85,7 @@ public class StockCalculationService {
 
         String searchLower = search != null ? search.trim().toLowerCase(Locale.ROOT) : "";
         return stockMovementRepository.aggregateStockByItemAndWarehouse().stream()
+                .filter(p -> authorizedWarehouseIds == null || authorizedWarehouseIds.contains(p.getWarehouseId()))
                 .filter(p -> itemId == null || p.getItemId().equals(itemId))
                 .filter(p -> warehouseId == null || p.getWarehouseId().equals(warehouseId))
                 .filter(p -> searchLower.isEmpty()
@@ -86,10 +98,17 @@ public class StockCalculationService {
 
     @Transactional(readOnly = true)
     public List<LowStockReportResponse> getLowStockItems(Long warehouseId, String statusFilter, String search) {
+        if (warehouseId != null) {
+            warehouseAccessService.assertCanViewWarehouse(warehouseId);
+        }
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
         String searchLower = search != null ? search.trim().toLowerCase(Locale.ROOT) : "";
         String statusUpper = statusFilter != null ? statusFilter.trim().toUpperCase(Locale.ROOT) : "";
 
         return stockMovementRepository.aggregateStockByItemAndWarehouse().stream()
+                .filter(p -> authorizedWarehouseIds == null || authorizedWarehouseIds.contains(p.getWarehouseId()))
                 .filter(p -> warehouseId == null || p.getWarehouseId().equals(warehouseId))
                 .map(p -> {
                     long available = p.getTotalReceipts() - p.getTotalIssues();

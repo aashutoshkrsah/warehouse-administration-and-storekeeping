@@ -1,12 +1,51 @@
 export type MovementType = 'RECEIPT' | 'ISSUE';
 export type UserRole = 'ADMIN' | 'STOREKEEPER';
 
+export type WarehouseAccessType = 'MANAGE' | 'VIEW_ONLY';
+
+export interface WarehouseAccessDto {
+  warehouseId: number;
+  warehouseName: string;
+  location: string;
+  capacity: number;
+  accessType: WarehouseAccessType;
+}
+
+export interface WarehouseAccessContext {
+  role: UserRole;
+  assignedWarehouse: WarehouseAccessDto | null;
+  viewOnlyWarehouses: WarehouseAccessDto[];
+  accessibleWarehouses: WarehouseAccessDto[];
+}
+
+export interface WarehouseViewPermission {
+  permissionId: number;
+  userId: number;
+  username: string;
+  userFullName: string;
+  assignedWarehouseId?: number | null;
+  assignedWarehouseName?: string | null;
+  warehouseId: number;
+  warehouseName: string;
+  warehouseLocation: string;
+  grantedByUsername?: string | null;
+  grantedAt: string;
+}
+
+export interface WarehouseViewPermissionRequest {
+  userId: number;
+  warehouseId: number;
+}
+
 export interface User {
   userId: number;
   fullName: string;
   username: string;
   email: string;
   role: UserRole;
+  assignedWarehouseId?: number | null;
+  assignedWarehouseName?: string | null;
+  viewOnlyWarehouses?: WarehouseAccessDto[];
   active: boolean;
   createdAt: string;
 }
@@ -29,6 +68,7 @@ export interface RegisterRequest {
   fullName: string;
   username: string;
   email: string;
+  assignedWarehouseId?: number | null;
   password: string;
   confirmPassword: string;
 }
@@ -57,6 +97,7 @@ export interface CreateUserRequest {
   password?: string;
   confirmPassword?: string;
   role: UserRole;
+  assignedWarehouseId?: number | null;
   active: boolean;
   sendInviteEmail?: boolean;
 }
@@ -66,6 +107,7 @@ export interface UpdateUserRequest {
   username: string;
   email: string;
   role: UserRole;
+  assignedWarehouseId?: number | null;
   active: boolean;
 }
 
@@ -103,6 +145,7 @@ export interface Warehouse {
   location: string;
   capacity: number;
   currentStockUnits?: number;
+  accessType?: WarehouseAccessType;
 }
 
 export interface Supplier {

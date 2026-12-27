@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
 import { DashboardService } from '../../services/dashboard.service';
 import { AuthService } from '../../services/auth.service';
+import { WarehouseContextService } from '../../services/warehouse-context.service';
 import { LowStockAlert } from '../../models/warehouse.models';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
@@ -51,6 +52,16 @@ export class LayoutComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
+  readonly warehouseContext = inject(WarehouseContextService);
+
+  constructor() {
+    effect(() => {
+      const selectedId = this.warehouseContext.selectedWarehouseId();
+      if (this.authService.isAuthenticated()) {
+        this.refreshAlerts(selectedId);
+      }
+    });
+  }
 
   readonly isMobile = signal(false);
   readonly sidenavOpened = signal(true);
@@ -92,11 +103,16 @@ export class LayoutComponent implements OnInit {
     this.refreshAlerts();
   }
 
-  refreshAlerts(): void {
-    this.dashboardService.getLowStockAlerts().subscribe({
+  refreshAlerts(warehouseId: number | null = this.warehouseContext.selectedWarehouseId()): void {
+    this.dashboardService.getLowStockAlerts(warehouseId).subscribe({
       next: alerts => this.lowStockAlerts.set(alerts),
       error: () => this.lowStockAlerts.set([])
     });
+  }
+
+  onWarehouseSelectorChange(value: string): void {
+    const id = value === '' ? null : Number(value);
+    this.warehouseContext.selectWarehouse(Number.isFinite(id) ? id : null);
   }
 
   toggleSidenav(): void {

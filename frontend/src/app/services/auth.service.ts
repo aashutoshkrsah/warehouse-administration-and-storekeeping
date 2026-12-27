@@ -10,7 +10,8 @@ import {
   LoginResponse,
   RegisterRequest,
   ResetTokenValidationResponse,
-  User
+  User,
+  WarehouseAccessDto
 } from '../models/warehouse.models';
 
 const TOKEN_KEY = 'wh_inventory_jwt';
@@ -65,6 +66,10 @@ export class AuthService {
 
   register(payload: RegisterRequest): Observable<User> {
     return this.http.post<User>(`${this.baseUrl}/register`, payload);
+  }
+
+  getRegistrationWarehouses(): Observable<WarehouseAccessDto[]> {
+    return this.http.get<WarehouseAccessDto[]>(`${this.baseUrl}/warehouses`);
   }
 
   forgotPassword(emailOrUsername: string): Observable<{ message: string }> {

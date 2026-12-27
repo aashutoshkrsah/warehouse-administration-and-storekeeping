@@ -2,6 +2,7 @@ package com.warehouse.inventory.dto;
 
 import com.warehouse.inventory.entity.Role;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class UserResponse {
     private Long userId;
@@ -9,6 +10,9 @@ public class UserResponse {
     private String username;
     private String email;
     private Role role;
+    private Long assignedWarehouseId;
+    private String assignedWarehouseName;
+    private List<WarehouseAccessDto> viewOnlyWarehouses;
     private boolean active;
     private LocalDateTime createdAt;
 
@@ -50,6 +54,30 @@ public class UserResponse {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public Long getAssignedWarehouseId() {
+        return assignedWarehouseId;
+    }
+
+    public void setAssignedWarehouseId(Long assignedWarehouseId) {
+        this.assignedWarehouseId = assignedWarehouseId;
+    }
+
+    public String getAssignedWarehouseName() {
+        return assignedWarehouseName;
+    }
+
+    public void setAssignedWarehouseName(String assignedWarehouseName) {
+        this.assignedWarehouseName = assignedWarehouseName;
+    }
+
+    public List<WarehouseAccessDto> getViewOnlyWarehouses() {
+        return viewOnlyWarehouses;
+    }
+
+    public void setViewOnlyWarehouses(List<WarehouseAccessDto> viewOnlyWarehouses) {
+        this.viewOnlyWarehouses = viewOnlyWarehouses;
     }
 
     public boolean isActive() {

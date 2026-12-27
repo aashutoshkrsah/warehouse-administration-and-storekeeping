@@ -7,14 +7,17 @@ import com.warehouse.inventory.dto.LoginRequest;
 import com.warehouse.inventory.dto.LoginResponse;
 import com.warehouse.inventory.dto.RegisterRequest;
 import com.warehouse.inventory.dto.UserResponse;
+import com.warehouse.inventory.dto.WarehouseAccessDto;
 import com.warehouse.inventory.entity.PasswordResetToken;
 import com.warehouse.inventory.entity.Role;
 import com.warehouse.inventory.entity.User;
+import com.warehouse.inventory.entity.Warehouse;
 import com.warehouse.inventory.exception.BadRequestException;
 import com.warehouse.inventory.exception.DuplicateResourceException;
 import com.warehouse.inventory.exception.ResourceNotFoundException;
 import com.warehouse.inventory.repository.PasswordResetTokenRepository;
 import com.warehouse.inventory.repository.UserRepository;
+import com.warehouse.inventory.repository.WarehouseRepository;
 import com.warehouse.inventory.security.CustomUserDetails;
 import com.warehouse.inventory.security.JwtService;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -36,6 +40,7 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final WarehouseRepository warehouseRepository;
     private final PasswordResetTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -45,6 +50,7 @@ public class AuthService {
     public AuthService(
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
+            WarehouseRepository warehouseRepository,
             PasswordResetTokenRepository tokenRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
@@ -53,6 +59,7 @@ public class AuthService {
     ) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
+        this.warehouseRepository = warehouseRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -105,17 +112,37 @@ public class AuthService {
         }
         userService.validatePasswordStrength(request.getPassword());
 
+        Warehouse warehouse;
+        if (request.getAssignedWarehouseId() != null) {
+            warehouse = warehouseRepository.findById(request.getAssignedWarehouseId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + request.getAssignedWarehouseId()));
+        } else {
+            List<Warehouse> all = warehouseRepository.findAllByOrderByWarehouseNameAsc();
+            if (all.isEmpty()) {
+                throw new BadRequestException("No warehouses are configured. Contact an administrator.");
+            }
+            warehouse = all.get(0);
+        }
+
         User user = new User();
         user.setFullName(request.getFullName().trim());
         user.setUsername(username);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.STOREKEEPER);
+        user.setAssignedWarehouse(warehouse);
         user.setActive(true);
 
         User saved = userRepository.save(user);
         emailService.sendRegistrationWelcomeEmail(saved);
         return userService.toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WarehouseAccessDto> getPublicWarehousesForRegistration() {
+        return warehouseRepository.findAllByOrderByWarehouseNameAsc().stream()
+                .map(w -> new WarehouseAccessDto(w.getWarehouseId(), w.getWarehouseName(), w.getLocation(), w.getCapacity(), "MANAGE"))
+                .toList();
     }
 
     @Transactional
@@ -159,7 +186,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(String username) {
-        User user = userRepository.findByUsernameIgnoreCase(username)
+        User user = userRepository.findByUsernameIgnoreCaseWithWarehouse(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found."));
         return userService.toResponse(user);
     }

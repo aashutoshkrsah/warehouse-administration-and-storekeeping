@@ -26,6 +26,8 @@ public class UpdateUserRequest {
     @NotNull(message = "Role is required")
     private Role role;
 
+    private Long assignedWarehouseId;
+
     private boolean active;
 
     public String getFullName() {
@@ -58,6 +60,14 @@ public class UpdateUserRequest {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public Long getAssignedWarehouseId() {
+        return assignedWarehouseId;
+    }
+
+    public void setAssignedWarehouseId(Long assignedWarehouseId) {
+        this.assignedWarehouseId = assignedWarehouseId;
     }
 
     public boolean isActive() {

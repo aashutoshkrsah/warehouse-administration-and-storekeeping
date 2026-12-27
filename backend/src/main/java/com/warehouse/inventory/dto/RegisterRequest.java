@@ -28,6 +28,8 @@ public class RegisterRequest {
     @NotBlank(message = "Confirm password is required")
     private String confirmPassword;
 
+    private Long assignedWarehouseId;
+
     public String getFullName() {
         return fullName;
     }
@@ -66,5 +68,13 @@ public class RegisterRequest {
 
     public void setConfirmPassword(String confirmPassword) {
         this.confirmPassword = confirmPassword;
+    }
+
+    public Long getAssignedWarehouseId() {
+        return assignedWarehouseId;
+    }
+
+    public void setAssignedWarehouseId(Long assignedWarehouseId) {
+        this.assignedWarehouseId = assignedWarehouseId;
     }
 }

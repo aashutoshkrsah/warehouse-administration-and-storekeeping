@@ -1,12 +1,14 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { WarehouseAccessDto } from '../../models/warehouse.models';
 import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
 import { extractApiErrorMessage } from '../../core/utils/api-error.util';
@@ -26,6 +28,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     RouterLink,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule
@@ -65,6 +68,17 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
             <input matInput type="email" formControlName="email" placeholder="priya@warehouse.com" maxlength="150" />
             <mat-error *ngIf="form.controls.email.hasError('required')">Email is required</mat-error>
             <mat-error *ngIf="form.controls.email.hasError('email')">Enter a valid email address</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-span" subscriptSizing="dynamic">
+            <mat-label>Assigned Warehouse</mat-label>
+            <mat-select formControlName="assignedWarehouseId">
+              <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+                {{ w.warehouseName }} ({{ w.location }})
+              </mat-option>
+            </mat-select>
+            <mat-hint>Each Storekeeper operates exclusively within one assigned warehouse</mat-hint>
+            <mat-error *ngIf="form.controls.assignedWarehouseId.hasError('required')">Assigned warehouse is required</mat-error>
           </mat-form-field>
 
           <mat-form-field appearance="outline">
@@ -153,7 +167,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     }
   `]
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -162,14 +176,28 @@ export class RegisterComponent {
   readonly hidePass = signal(true);
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly warehouses = signal<WarehouseAccessDto[]>([]);
 
-  readonly form = this.fb.nonNullable.group({
+  readonly form = this.fb.group({
     fullName: ['', [Validators.required, Validators.maxLength(150)]],
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(80), Validators.pattern(/^[a-zA-Z0-9._-]+$/)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+    assignedWarehouseId: [null as number | null, Validators.required],
     password: ['', [Validators.required, Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,100}$/)]],
     confirmPassword: ['', Validators.required]
   }, { validators: passwordsMatch });
+
+  ngOnInit(): void {
+    this.authService.getRegistrationWarehouses().subscribe({
+      next: rows => {
+        this.warehouses.set(rows);
+        if (rows.length > 0 && !this.form.controls.assignedWarehouseId.value) {
+          this.form.patchValue({ assignedWarehouseId: rows[0].warehouseId });
+        }
+      },
+      error: () => this.warehouses.set([])
+    });
+  }
 
   submit(): void {
     if (this.form.invalid) {
@@ -181,11 +209,12 @@ export class RegisterComponent {
 
     const raw = this.form.getRawValue();
     this.authService.register({
-      fullName: raw.fullName.trim(),
-      username: raw.username.trim(),
-      email: raw.email.trim(),
-      password: raw.password,
-      confirmPassword: raw.confirmPassword
+      fullName: (raw.fullName || '').trim(),
+      username: (raw.username || '').trim(),
+      email: (raw.email || '').trim(),
+      assignedWarehouseId: raw.assignedWarehouseId,
+      password: raw.password || '',
+      confirmPassword: raw.confirmPassword || ''
     }).subscribe({
       next: user => {
         this.loading.set(false);

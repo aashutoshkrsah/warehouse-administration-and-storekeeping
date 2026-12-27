@@ -31,6 +31,8 @@ public class CreateUserRequest {
     @NotNull(message = "Role is required")
     private Role role;
 
+    private Long assignedWarehouseId;
+
     private boolean active = true;
 
     private boolean sendInviteEmail = true;
@@ -81,6 +83,14 @@ public class CreateUserRequest {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public Long getAssignedWarehouseId() {
+        return assignedWarehouseId;
+    }
+
+    public void setAssignedWarehouseId(Long assignedWarehouseId) {
+        this.assignedWarehouseId = assignedWarehouseId;
     }
 
     public boolean isActive() {

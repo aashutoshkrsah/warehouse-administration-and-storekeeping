@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -35,6 +36,7 @@ public class StockReceiptService {
     private final WarehouseRepository warehouseRepository;
     private final SupplierRepository supplierRepository;
     private final StockCalculationService stockCalculationService;
+    private final WarehouseAccessService warehouseAccessService;
 
     public StockReceiptService(
             StockReceiptRepository stockReceiptRepository,
@@ -42,7 +44,8 @@ public class StockReceiptService {
             ItemRepository itemRepository,
             WarehouseRepository warehouseRepository,
             SupplierRepository supplierRepository,
-            StockCalculationService stockCalculationService
+            StockCalculationService stockCalculationService,
+            WarehouseAccessService warehouseAccessService
     ) {
         this.stockReceiptRepository = stockReceiptRepository;
         this.stockMovementRepository = stockMovementRepository;
@@ -50,11 +53,25 @@ public class StockReceiptService {
         this.warehouseRepository = warehouseRepository;
         this.supplierRepository = supplierRepository;
         this.stockCalculationService = stockCalculationService;
+        this.warehouseAccessService = warehouseAccessService;
     }
 
     @Transactional(readOnly = true)
     public List<StockReceiptResponse> getAll() {
+        return getAll(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockReceiptResponse> getAll(Long warehouseId) {
+        if (warehouseId != null) {
+            warehouseAccessService.assertCanViewWarehouse(warehouseId);
+        }
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
         return stockReceiptRepository.findAllWithDetails().stream()
+                .filter(r -> authorizedWarehouseIds == null || authorizedWarehouseIds.contains(r.getWarehouse().getWarehouseId()))
+                .filter(r -> warehouseId == null || r.getWarehouse().getWarehouseId().equals(warehouseId))
                 .map(r -> toResponse(r, null))
                 .toList();
     }
@@ -63,6 +80,7 @@ public class StockReceiptService {
     public StockReceiptResponse getById(Long id) {
         StockReceipt receipt = stockReceiptRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock receipt not found with id: " + id));
+        warehouseAccessService.assertCanViewWarehouse(receipt.getWarehouse().getWarehouseId());
         long currentStock = stockCalculationService.getAvailableStock(
                 receipt.getItem().getItemId(),
                 receipt.getWarehouse().getWarehouseId()
@@ -72,6 +90,8 @@ public class StockReceiptService {
 
     @Transactional
     public StockReceiptResponse createReceipt(StockReceiptRequest request) {
+        warehouseAccessService.assertCanManageWarehouse(request.getWarehouseId());
+
         if (request.getQuantity() == null || request.getQuantity() <= 0) {
             throw new BadRequestException("Quantity must be greater than zero.");
         }

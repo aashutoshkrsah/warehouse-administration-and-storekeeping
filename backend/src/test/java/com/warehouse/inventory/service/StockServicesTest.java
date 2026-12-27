@@ -35,6 +35,7 @@ class StockServicesTest {
     @Mock private WarehouseRepository warehouseRepository;
     @Mock private SupplierRepository supplierRepository;
     @Mock private CategoryRepository categoryRepository;
+    @Mock private WarehouseAccessService warehouseAccessService;
 
     private StockCalculationService stockCalculationService;
     private StockReceiptService stockReceiptService;
@@ -47,12 +48,16 @@ class StockServicesTest {
 
     @BeforeEach
     void setUp() {
-        stockCalculationService = new StockCalculationService(stockMovementRepository, itemRepository, warehouseRepository);
+        stockCalculationService = new StockCalculationService(
+                stockMovementRepository, itemRepository, warehouseRepository, warehouseAccessService
+        );
         stockReceiptService = new StockReceiptService(
-                stockReceiptRepository, stockMovementRepository, itemRepository, warehouseRepository, supplierRepository, stockCalculationService
+                stockReceiptRepository, stockMovementRepository, itemRepository, warehouseRepository,
+                supplierRepository, stockCalculationService, warehouseAccessService
         );
         stockIssueService = new StockIssueService(
-                stockIssueRepository, stockMovementRepository, itemRepository, warehouseRepository, stockCalculationService
+                stockIssueRepository, stockMovementRepository, itemRepository, warehouseRepository,
+                stockCalculationService, warehouseAccessService
         );
         categoryService = new CategoryService(categoryRepository, itemRepository);
 

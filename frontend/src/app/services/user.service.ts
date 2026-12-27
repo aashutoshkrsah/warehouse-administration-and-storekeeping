@@ -7,13 +7,16 @@ import {
   ResetPasswordRequest,
   UpdateUserRequest,
   User,
-  UserRole
+  UserRole,
+  WarehouseViewPermission,
+  WarehouseViewPermissionRequest
 } from '../models/warehouse.models';
 
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/users`;
+  private readonly permissionsUrl = `${environment.apiUrl}/warehouse-permissions`;
 
   getAll(search?: string, role?: UserRole | '' | null, active?: boolean | null): Observable<User[]> {
     let params = new HttpParams();
@@ -41,5 +44,19 @@ export class UserService {
 
   resetPassword(id: number, payload: ResetPasswordRequest): Observable<{ message: string }> {
     return this.http.patch<{ message: string }>(`${this.baseUrl}/${id}/reset-password`, payload);
+  }
+
+  getWarehousePermissions(userId?: number | null): Observable<WarehouseViewPermission[]> {
+    let params = new HttpParams();
+    if (userId) params = params.set('userId', String(userId));
+    return this.http.get<WarehouseViewPermission[]>(this.permissionsUrl, { params });
+  }
+
+  grantWarehousePermission(payload: WarehouseViewPermissionRequest): Observable<WarehouseViewPermission> {
+    return this.http.post<WarehouseViewPermission>(this.permissionsUrl, payload);
+  }
+
+  revokeWarehousePermission(permissionId: number): Observable<void> {
+    return this.http.delete<void>(`${this.permissionsUrl}/${permissionId}`);
   }
 }

@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class ItemService {
@@ -28,19 +29,22 @@ public class ItemService {
     private final StockMovementRepository stockMovementRepository;
     private final StockReceiptRepository stockReceiptRepository;
     private final StockIssueRepository stockIssueRepository;
+    private final WarehouseAccessService warehouseAccessService;
 
     public ItemService(
             ItemRepository itemRepository,
             CategoryRepository categoryRepository,
             StockMovementRepository stockMovementRepository,
             StockReceiptRepository stockReceiptRepository,
-            StockIssueRepository stockIssueRepository
+            StockIssueRepository stockIssueRepository,
+            WarehouseAccessService warehouseAccessService
     ) {
         this.itemRepository = itemRepository;
         this.categoryRepository = categoryRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.stockReceiptRepository = stockReceiptRepository;
         this.stockIssueRepository = stockIssueRepository;
+        this.warehouseAccessService = warehouseAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -121,8 +125,14 @@ public class ItemService {
     }
 
     private Map<Long, Long> computeTotalStockByItem() {
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
         Map<Long, Long> totals = new HashMap<>();
         for (StockAggregationProjection row : stockMovementRepository.aggregateStockByItemAndWarehouse()) {
+            if (authorizedWarehouseIds != null && !authorizedWarehouseIds.contains(row.getWarehouseId())) {
+                continue;
+            }
             long available = row.getTotalReceipts() - row.getTotalIssues();
             totals.merge(row.getItemId(), available, Long::sum);
         }

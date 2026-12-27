@@ -34,6 +34,11 @@
     </nav>
 
     <div class="sidebar-footer">
+      <div *ngIf="authService.isStorekeeper() && warehouseContext.assignedWarehouse() as assigned" class="sidebar-wh-box">
+        <span class="sidebar-wh-label">Assigned Warehouse</span>
+        <strong class="sidebar-wh-name">{{ assigned.warehouseName }}</strong>
+        <span class="sidebar-wh-loc">{{ assigned.location }}</span>
+      </div>
       <div class="role-caption">
         {{ authService.isAdmin() ? 'Inventory Controller' : 'Storekeeper Operations' }}
       </div>
@@ -63,6 +68,39 @@
       </div>
 
       <div class="navbar-right">
+        <div
+          class="warehouse-switcher"
+          *ngIf="warehouseContext.accessibleWarehouses().length > 0"
+          [class.readonly-switcher]="warehouseContext.isReadOnlyMode()"
+        >
+          <mat-icon class="switcher-icon">{{ warehouseContext.isReadOnlyMode() ? 'visibility' : 'warehouse' }}</mat-icon>
+          <select
+            class="switcher-select"
+            [ngModel]="warehouseContext.selectedWarehouseId() ?? ''"
+            (ngModelChange)="onWarehouseSelectorChange($event)"
+            aria-label="Active Warehouse Selector"
+          >
+            <option *ngIf="authService.isAdmin()" [value]="''">All Warehouses</option>
+            <optgroup *ngIf="authService.isStorekeeper() && warehouseContext.assignedWarehouse()" label="My Assigned Warehouse (Full Access)">
+              <option [value]="warehouseContext.assignedWarehouse()!.warehouseId">
+                {{ warehouseContext.assignedWarehouse()!.warehouseName }} (Own)
+              </option>
+            </optgroup>
+            <optgroup *ngIf="authService.isStorekeeper() && warehouseContext.viewOnlyWarehouses().length > 0" label="Other Permitted Warehouses (View Only)">
+              <option *ngFor="let w of warehouseContext.viewOnlyWarehouses()" [value]="w.warehouseId">
+                {{ w.warehouseName }} (View Only)
+              </option>
+            </optgroup>
+            <ng-container *ngIf="authService.isAdmin()">
+              <option *ngFor="let w of warehouseContext.accessibleWarehouses()" [value]="w.warehouseId">
+                {{ w.warehouseName }}
+              </option>
+            </ng-container>
+          </select>
+          <span *ngIf="warehouseContext.isReadOnlyMode()" class="switcher-badge readonly">READ ONLY</span>
+          <span *ngIf="authService.isStorekeeper() && !warehouseContext.isReadOnlyMode() && warehouseContext.assignedWarehouse()" class="switcher-badge own">OWN</span>
+        </div>
+
         <button
           mat-icon-button
           [matMenuTriggerFor]="alertsMenu"

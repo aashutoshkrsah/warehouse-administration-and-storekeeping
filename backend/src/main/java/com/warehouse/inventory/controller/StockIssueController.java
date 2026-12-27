@@ -21,8 +21,10 @@ public class StockIssueController {
     }
 
     @GetMapping
-    public ResponseEntity<List<StockIssueResponse>> getAll() {
-        return ResponseEntity.ok(stockIssueService.getAll());
+    public ResponseEntity<List<StockIssueResponse>> getAll(
+            @RequestParam(required = false) Long warehouseId
+    ) {
+        return ResponseEntity.ok(stockIssueService.getAll(warehouseId));
     }
 
     @GetMapping("/{id}")

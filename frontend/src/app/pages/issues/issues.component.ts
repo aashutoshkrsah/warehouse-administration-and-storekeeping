@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -18,6 +18,8 @@ import { StockIssueService } from '../../services/stock-issue.service';
 import { ItemService } from '../../services/item.service';
 import { WarehouseService } from '../../services/warehouse.service';
 import { StockService } from '../../services/stock.service';
+import { AuthService } from '../../services/auth.service';
+import { WarehouseContextService } from '../../services/warehouse-context.service';
 import { NotificationService } from '../../services/notification.service';
 import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-error.util';
 
@@ -84,13 +86,14 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
             </button>
           </mat-form-field>
 
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Warehouse</mat-label>
             <mat-select formControlName="warehouseId" (selectionChange)="refreshAvailableStock()">
-              <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+              <mat-option *ngFor="let w of operationalWarehouses()" [value]="w.warehouseId">
                 {{ w.warehouseName }}
               </mat-option>
             </mat-select>
+            <mat-hint *ngIf="authService.isStorekeeper()">Assigned warehouse</mat-hint>
             <mat-error *ngIf="form.controls.warehouseId.hasError('required')">Warehouse is required</mat-error>
           </mat-form-field>
 
@@ -159,6 +162,16 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
             <mat-label>Search issues</mat-label>
             <mat-icon matPrefix>search</mat-icon>
             <input matInput [(ngModel)]="searchTerm" (ngModelChange)="applyFilter()" placeholder="Reference, item, warehouse, recipient..." />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="filter-field compact-field" *ngIf="warehouses().length > 1">
+            <mat-label>Warehouse History</mat-label>
+            <mat-select [(ngModel)]="historyWarehouseId" (ngModelChange)="reloadIssuesHistory()">
+              <mat-option [value]="null">{{ authService.isAdmin() ? 'All Warehouses' : 'All Permitted Warehouses' }}</mat-option>
+              <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+                {{ w.warehouseName }}{{ w.accessType === 'VIEW_ONLY' ? ' (View Only)' : (authService.isStorekeeper() ? ' (My Warehouse)' : '') }}
+              </mat-option>
+            </mat-select>
           </mat-form-field>
         </div>
 
@@ -236,7 +249,8 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      row-gap: 14px;
+      column-gap: 10px;
     }
     .full-span { grid-column: 1 / -1; }
     .stock-indicator {
@@ -292,16 +306,38 @@ export class IssuesComponent implements OnInit {
   private readonly warehouseService = inject(WarehouseService);
   private readonly stockService = inject(StockService);
   private readonly notification = inject(NotificationService);
+  readonly authService = inject(AuthService);
+  readonly warehouseContext = inject(WarehouseContextService);
 
   readonly displayedColumns = ['issueDate', 'referenceNo', 'itemName', 'warehouseName', 'issuedTo', 'quantity'];
   readonly dataSource = new MatTableDataSource<StockIssue>([]);
   readonly items = signal<Item[]>([]);
   readonly warehouses = signal<Warehouse[]>([]);
+  readonly operationalWarehouses = computed<Warehouse[]>(() => {
+    if (this.authService.isStorekeeper()) {
+      const assigned = this.warehouseContext.assignedWarehouse();
+      return assigned ? [assigned] : this.warehouses().filter(w => w.accessType !== 'VIEW_ONLY');
+    }
+    return this.warehouses();
+  });
   readonly loading = signal(true);
   readonly submitting = signal(false);
   readonly formError = signal<string | null>(null);
   readonly availableStock = signal<number | null>(null);
   searchTerm = '';
+  historyWarehouseId: number | null = null;
+
+  constructor() {
+    effect(() => {
+      if (this.authService.isStorekeeper()) {
+        const assigned = this.warehouseContext.assignedWarehouse();
+        if (assigned && this.form.controls.warehouseId.value !== assigned.warehouseId) {
+          this.form.patchValue({ warehouseId: assigned.warehouseId });
+          this.refreshAvailableStock();
+        }
+      }
+    });
+  }
 
   readonly form = this.fb.group({
     issueDate: [new Date(), Validators.required],
@@ -383,9 +419,12 @@ export class IssuesComponent implements OnInit {
   }
 
   resetForm(): void {
+    const defaultWh = this.authService.isStorekeeper()
+      ? (this.warehouseContext.assignedWarehouse()?.warehouseId ?? null)
+      : null;
     this.form.reset({
       issueDate: new Date(),
-      warehouseId: null,
+      warehouseId: defaultWh,
       itemId: null,
       quantity: 1,
       issuedTo: '',
@@ -393,6 +432,16 @@ export class IssuesComponent implements OnInit {
     });
     this.availableStock.set(null);
     this.formError.set(null);
+  }
+
+  reloadIssuesHistory(): void {
+    this.issueService.getAll(this.historyWarehouseId).subscribe({
+      next: rows => {
+        this.dataSource.data = rows;
+        this.applyFilter();
+      },
+      error: err => this.formError.set(extractApiErrorMessage(err))
+    });
   }
 
   applyFilter(): void {
@@ -423,9 +472,7 @@ export class IssuesComponent implements OnInit {
         this.submitting.set(false);
         this.form.patchValue({ quantity: 1, issuedTo: '', referenceNo: '' });
         this.refreshAvailableStock();
-        this.issueService.getAll().subscribe(rows => {
-          this.dataSource.data = rows;
-        });
+        this.reloadIssuesHistory();
       },
       error: err => {
         const msg = extractApiErrorMessage(err);

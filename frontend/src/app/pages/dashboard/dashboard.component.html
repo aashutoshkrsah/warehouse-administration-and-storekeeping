@@ -1,14 +1,71 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{{ authService.isAdmin() ? 'Inventory Controller Dashboard' : 'Storekeeper Operations Dashboard' }}</h1>
-    <p class="page-subtitle">
-      {{ authService.isAdmin() ? 'Full Warehouse Oversight, Valuation & Administration' : 'Daily Stock Receipts, Issues & Availability Monitoring' }}
+    <p class="page-subtitle" *ngIf="authService.isAdmin()">
+      {{ warehouseContext.selectedWarehouse() ? 'Filtered View: ' + warehouseContext.selectedWarehouse()!.warehouseName : 'Full Warehouse Oversight, Valuation & Administration' }}
+    </p>
+    <p class="page-subtitle" *ngIf="authService.isStorekeeper()">
+      <ng-container *ngIf="warehouseContext.assignedWarehouse() as assigned">
+        Assigned Warehouse: <strong>{{ assigned.warehouseName }}</strong> ({{ assigned.location }})
+      </ng-container>
     </p>
   </div>
   <div class="header-date">
     <mat-icon>calendar_today</mat-icon>
     <span>{{ now | date:'EEEE, MMMM d, y &bull; h:mm a' }}</span>
   </div>
+</div>
+
+<!-- STOREKEEPER WAREHOUSE ACCESS STRIP & READ-ONLY NOTICE -->
+<div *ngIf="authService.isStorekeeper() && warehouseContext.assignedWarehouse() as assigned" class="warehouse-access-panel">
+  <div class="wh-section-group">
+    <span class="wh-group-label">My Assigned Warehouse (Full Access)</span>
+    <button
+      type="button"
+      class="wh-chip own-chip"
+      [class.active-chip]="warehouseContext.selectedWarehouseId() === assigned.warehouseId"
+      (click)="warehouseContext.selectWarehouse(assigned.warehouseId)"
+    >
+      <mat-icon>verified_user</mat-icon>
+      <span>{{ assigned.warehouseName }}</span>
+      <span class="chip-tag">FULL ACCESS</span>
+    </button>
+  </div>
+
+  <div class="wh-section-group" *ngIf="warehouseContext.viewOnlyWarehouses().length > 0">
+    <span class="wh-group-label">Other Authorized Warehouses (Read-Only)</span>
+    <div class="wh-chip-row">
+      <button
+        type="button"
+        class="wh-chip view-chip"
+        *ngFor="let vw of warehouseContext.viewOnlyWarehouses()"
+        [class.active-chip]="warehouseContext.selectedWarehouseId() === vw.warehouseId"
+        (click)="warehouseContext.selectWarehouse(vw.warehouseId)"
+      >
+        <mat-icon>visibility</mat-icon>
+        <span>{{ vw.warehouseName }}</span>
+        <span class="chip-tag view-tag">VIEW ONLY</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div *ngIf="warehouseContext.isReadOnlyMode() && warehouseContext.selectedWarehouse() as sel" class="readonly-banner">
+  <mat-icon>visibility</mat-icon>
+  <span>
+    <strong>Read-Only Mode:</strong> You are viewing <strong>{{ sel.warehouseName }}</strong> ({{ sel.location }}). Stock receipts, stock issues, and edits are restricted to your assigned warehouse
+    <ng-container *ngIf="warehouseContext.assignedWarehouse() as assigned">
+      (<strong>{{ assigned.warehouseName }}</strong>)
+    </ng-container>.
+  </span>
+  <button
+    mat-stroked-button
+    type="button"
+    *ngIf="warehouseContext.assignedWarehouse() as assigned"
+    (click)="warehouseContext.selectWarehouse(assigned.warehouseId)"
+  >
+    Return to My Warehouse
+  </button>
 </div>
 
 <div *ngIf="errorMessage()" class="error-banner">
@@ -302,8 +359,24 @@
     <section class="enterprise-card">
       <div class="card-header"><h2>Quick Actions</h2></div>
       <div class="quick-actions-stack">
-        <button mat-flat-button class="action-btn btn-receipt-green" routerLink="/receipts"><mat-icon>add</mat-icon><span>New Receipt</span></button>
-        <button mat-flat-button class="action-btn btn-issue-orange" routerLink="/issues"><mat-icon>remove</mat-icon><span>New Issue</span></button>
+        <button
+          mat-flat-button
+          class="action-btn btn-receipt-green"
+          routerLink="/receipts"
+          [disabled]="warehouseContext.isReadOnlyMode()"
+          [matTooltip]="warehouseContext.isReadOnlyMode() ? 'Disabled while inspecting a view-only warehouse' : 'Record stock receipt in your assigned warehouse'"
+        >
+          <mat-icon>add</mat-icon><span>New Receipt</span>
+        </button>
+        <button
+          mat-flat-button
+          class="action-btn btn-issue-orange"
+          routerLink="/issues"
+          [disabled]="warehouseContext.isReadOnlyMode()"
+          [matTooltip]="warehouseContext.isReadOnlyMode() ? 'Disabled while inspecting a view-only warehouse' : 'Record stock issue from your assigned warehouse'"
+        >
+          <mat-icon>remove</mat-icon><span>New Issue</span>
+        </button>
         <button mat-flat-button class="action-btn btn-primary-navy" routerLink="/items"><mat-icon>inventory_2</mat-icon><span>Browse Inventory</span></button>
         <button mat-stroked-button class="action-btn" routerLink="/reports"><mat-icon>bar_chart</mat-icon><span>View Reports</span></button>
       </div>

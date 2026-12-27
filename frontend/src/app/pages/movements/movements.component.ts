@@ -16,6 +16,7 @@ import { Item, MovementType, StockMovement, Warehouse } from '../../models/wareh
 import { MovementService } from '../../services/movement.service';
 import { ItemService } from '../../services/item.service';
 import { WarehouseService } from '../../services/warehouse.service';
+import { AuthService } from '../../services/auth.service';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-error.util';
 
@@ -69,8 +70,10 @@ import { extractApiErrorMessage, formatIsoDate } from '../../core/utils/api-erro
         <mat-form-field appearance="outline" class="filter-field compact-field">
           <mat-label>Warehouse</mat-label>
           <mat-select [(ngModel)]="selectedWarehouseId" (ngModelChange)="fetchMovements()">
-            <mat-option [value]="null">All Warehouses</mat-option>
-            <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">{{ w.warehouseName }}</mat-option>
+            <mat-option [value]="null">{{ authService.isAdmin() ? 'All Warehouses' : 'All Permitted Warehouses' }}</mat-option>
+            <mat-option *ngFor="let w of warehouses()" [value]="w.warehouseId">
+              {{ w.warehouseName }}{{ w.accessType === 'VIEW_ONLY' ? ' (View Only)' : (authService.isStorekeeper() ? ' (My Warehouse)' : '') }}
+            </mat-option>
           </mat-select>
         </mat-form-field>
 
@@ -160,6 +163,7 @@ export class MovementsComponent implements OnInit {
   private readonly movementService = inject(MovementService);
   private readonly itemService = inject(ItemService);
   private readonly warehouseService = inject(WarehouseService);
+  readonly authService = inject(AuthService);
 
   readonly displayedColumns = ['movementDate', 'referenceNo', 'itemName', 'warehouseName', 'movementType', 'quantity'];
   readonly dataSource = new MatTableDataSource<StockMovement>([]);

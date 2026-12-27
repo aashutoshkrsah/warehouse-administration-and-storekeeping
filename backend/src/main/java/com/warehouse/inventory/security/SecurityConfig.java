@@ -68,6 +68,7 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/admin/login",
                                 "/api/auth/register",
+                                "/api/auth/warehouses",
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password/**",
                                 "/api/auth/logout"
@@ -76,8 +77,8 @@ public class SecurityConfig {
                         // Authenticated account endpoints
                         .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
 
-                        // User Management: ADMIN only
-                        .requestMatchers("/api/users/**").hasRole("ADMIN")
+                        // User Management & Warehouse View Permissions: ADMIN only
+                        .requestMatchers("/api/users/**", "/api/warehouse-permissions/**").hasRole("ADMIN")
 
                         // Master Data: GET allowed for ADMIN & STOREKEEPER; mutations restricted to ADMIN
                         .requestMatchers(HttpMethod.GET, "/api/items/**", "/api/categories/**", "/api/warehouses/**", "/api/suppliers/**").hasAnyRole("ADMIN", "STOREKEEPER")

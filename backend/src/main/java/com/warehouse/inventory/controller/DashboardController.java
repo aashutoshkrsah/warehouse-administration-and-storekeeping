@@ -32,35 +32,40 @@ public class DashboardController {
     }
 
     @GetMapping("/summary")
-    public ResponseEntity<DashboardSummaryResponse> getSummary() {
-        return ResponseEntity.ok(dashboardService.getSummary());
+    public ResponseEntity<DashboardSummaryResponse> getSummary(
+            @RequestParam(required = false) Long warehouseId
+    ) {
+        return ResponseEntity.ok(dashboardService.getSummary(warehouseId));
     }
 
     @GetMapping("/recent-movements")
     public ResponseEntity<List<StockMovementResponse>> getRecentMovements(
-            @RequestParam(defaultValue = "10") int limit
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(required = false) Long warehouseId
     ) {
-        return ResponseEntity.ok(dashboardService.getRecentMovements(limit));
+        return ResponseEntity.ok(dashboardService.getRecentMovements(limit, warehouseId));
     }
 
     @GetMapping("/low-stock")
-    public ResponseEntity<List<LowStockReportResponse>> getLowStock() {
-        return ResponseEntity.ok(dashboardService.getLowStockAlerts());
+    public ResponseEntity<List<LowStockReportResponse>> getLowStock(
+            @RequestParam(required = false) Long warehouseId
+    ) {
+        return ResponseEntity.ok(dashboardService.getLowStockAlerts(warehouseId));
     }
 
     @GetMapping("/recent-receipts")
     public ResponseEntity<List<StockReceiptResponse>> getRecentReceipts(
-            @RequestParam(defaultValue = "5") int limit
+            @RequestParam(defaultValue = "5") int limit,
+            @RequestParam(required = false) Long warehouseId
     ) {
-        int safeLimit = Math.max(1, Math.min(limit, 50));
-        return ResponseEntity.ok(stockReceiptService.getAll().stream().limit(safeLimit).toList());
+        return ResponseEntity.ok(dashboardService.getRecentReceipts(limit, warehouseId));
     }
 
     @GetMapping("/recent-issues")
     public ResponseEntity<List<StockIssueResponse>> getRecentIssues(
-            @RequestParam(defaultValue = "5") int limit
+            @RequestParam(defaultValue = "5") int limit,
+            @RequestParam(required = false) Long warehouseId
     ) {
-        int safeLimit = Math.max(1, Math.min(limit, 50));
-        return ResponseEntity.ok(stockIssueService.getAll().stream().limit(safeLimit).toList());
+        return ResponseEntity.ok(dashboardService.getRecentIssues(limit, warehouseId));
     }
 }

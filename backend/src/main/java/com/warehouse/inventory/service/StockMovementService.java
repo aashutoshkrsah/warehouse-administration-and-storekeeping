@@ -11,14 +11,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 public class StockMovementService {
 
     private final StockMovementRepository stockMovementRepository;
+    private final WarehouseAccessService warehouseAccessService;
 
-    public StockMovementService(StockMovementRepository stockMovementRepository) {
+    public StockMovementService(
+            StockMovementRepository stockMovementRepository,
+            WarehouseAccessService warehouseAccessService
+    ) {
         this.stockMovementRepository = stockMovementRepository;
+        this.warehouseAccessService = warehouseAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -30,8 +36,15 @@ public class StockMovementService {
             LocalDate endDate,
             String search
     ) {
+        if (warehouseId != null) {
+            warehouseAccessService.assertCanViewWarehouse(warehouseId);
+        }
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
         String searchLower = search != null ? search.trim().toLowerCase(Locale.ROOT) : "";
         return stockMovementRepository.findFilteredMovements(itemId, warehouseId, movementType, startDate, endDate).stream()
+                .filter(m -> authorizedWarehouseIds == null || authorizedWarehouseIds.contains(m.getWarehouse().getWarehouseId()))
                 .filter(m -> searchLower.isEmpty()
                         || m.getReferenceNo().toLowerCase(Locale.ROOT).contains(searchLower)
                         || m.getItem().getItemName().toLowerCase(Locale.ROOT).contains(searchLower)
@@ -42,8 +55,21 @@ public class StockMovementService {
 
     @Transactional(readOnly = true)
     public List<StockMovementResponse> getRecentMovements(int limit) {
+        return getRecentMovements(limit, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockMovementResponse> getRecentMovements(int limit, Long warehouseId) {
+        if (warehouseId != null) {
+            warehouseAccessService.assertCanViewWarehouse(warehouseId);
+        }
+        Set<Long> authorizedWarehouseIds = warehouseAccessService.getAuthorizedViewWarehouseIds(
+                warehouseAccessService.getCurrentUser()
+        );
         int safeLimit = Math.max(1, Math.min(limit, 50));
-        return stockMovementRepository.findRecentMovements(PageRequest.of(0, safeLimit)).stream()
+        return stockMovementRepository.findFilteredMovements(null, warehouseId, null, null, null).stream()
+                .filter(m -> authorizedWarehouseIds == null || authorizedWarehouseIds.contains(m.getWarehouse().getWarehouseId()))
+                .limit(safeLimit)
                 .map(this::toResponse)
                 .toList();
     }

@@ -1,6 +1,8 @@
 package com.warehouse.inventory.controller;
 
+import com.warehouse.inventory.dto.WarehouseAccessContextResponse;
 import com.warehouse.inventory.dto.WarehouseDto;
+import com.warehouse.inventory.service.WarehouseAccessService;
 import com.warehouse.inventory.service.WarehouseService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -15,9 +17,16 @@ import java.util.List;
 public class WarehouseController {
 
     private final WarehouseService warehouseService;
+    private final WarehouseAccessService warehouseAccessService;
 
-    public WarehouseController(WarehouseService warehouseService) {
+    public WarehouseController(WarehouseService warehouseService, WarehouseAccessService warehouseAccessService) {
         this.warehouseService = warehouseService;
+        this.warehouseAccessService = warehouseAccessService;
+    }
+
+    @GetMapping("/my-access")
+    public ResponseEntity<WarehouseAccessContextResponse> getMyWarehouseAccess() {
+        return ResponseEntity.ok(warehouseAccessService.getAccessContextForCurrentUser());
     }
 
     @GetMapping

@@ -21,8 +21,10 @@ public class StockReceiptController {
     }
 
     @GetMapping
-    public ResponseEntity<List<StockReceiptResponse>> getAll() {
-        return ResponseEntity.ok(stockReceiptService.getAll());
+    public ResponseEntity<List<StockReceiptResponse>> getAll(
+            @RequestParam(required = false) Long warehouseId
+    ) {
+        return ResponseEntity.ok(stockReceiptService.getAll(warehouseId));
     }
 
     @GetMapping("/{id}")

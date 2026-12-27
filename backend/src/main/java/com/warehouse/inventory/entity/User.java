@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
         @UniqueConstraint(name = "uk_users_email", columnNames = "email")
 }, indexes = {
         @Index(name = "idx_users_role", columnList = "role"),
-        @Index(name = "idx_users_active", columnList = "active")
+        @Index(name = "idx_users_active", columnList = "active"),
+        @Index(name = "idx_users_assigned_warehouse", columnList = "assigned_warehouse_id")
 })
 public class User {
 
@@ -33,6 +34,10 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
     private Role role;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_warehouse_id", foreignKey = @ForeignKey(name = "fk_users_assigned_warehouse"))
+    private Warehouse assignedWarehouse;
 
     @Column(name = "active", nullable = false)
     private boolean active = true;
@@ -96,6 +101,14 @@ public class User {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public Warehouse getAssignedWarehouse() {
+        return assignedWarehouse;
+    }
+
+    public void setAssignedWarehouse(Warehouse assignedWarehouse) {
+        this.assignedWarehouse = assignedWarehouse;
     }
 
     public boolean isActive() {

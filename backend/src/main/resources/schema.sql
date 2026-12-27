@@ -116,14 +116,49 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(150) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL,
+    assigned_warehouse_id BIGINT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at DATETIME NOT NULL,
     PRIMARY KEY (user_id),
     CONSTRAINT uk_users_username UNIQUE (username),
     CONSTRAINT uk_users_email UNIQUE (email),
+    CONSTRAINT fk_users_assigned_warehouse FOREIGN KEY (assigned_warehouse_id) REFERENCES warehouses (warehouse_id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT chk_users_role CHECK (role IN ('ADMIN', 'STOREKEEPER')),
     INDEX idx_users_role (role),
-    INDEX idx_users_active (active)
+    INDEX idx_users_active (active),
+    INDEX idx_users_assigned_warehouse (assigned_warehouse_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @col_exists := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'assigned_warehouse_id'
+);
+SET @sql_col := IF(
+    @col_exists = 0,
+    'ALTER TABLE users ADD COLUMN assigned_warehouse_id BIGINT NULL, ADD INDEX idx_users_assigned_warehouse (assigned_warehouse_id), ADD CONSTRAINT fk_users_assigned_warehouse FOREIGN KEY (assigned_warehouse_id) REFERENCES warehouses (warehouse_id) ON UPDATE CASCADE ON DELETE RESTRICT',
+    'SELECT 1'
+);
+PREPARE stmt_users_wh FROM @sql_col;
+EXECUTE stmt_users_wh;
+DEALLOCATE PREPARE stmt_users_wh;
+
+CREATE TABLE IF NOT EXISTS warehouse_view_permissions (
+    permission_id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    warehouse_id BIGINT NOT NULL,
+    granted_by BIGINT NULL,
+    granted_at DATETIME NOT NULL,
+    PRIMARY KEY (permission_id),
+    CONSTRAINT uk_wvp_user_warehouse UNIQUE (user_id, warehouse_id),
+    CONSTRAINT fk_wvp_user FOREIGN KEY (user_id) REFERENCES users (user_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_wvp_warehouse FOREIGN KEY (warehouse_id) REFERENCES warehouses (warehouse_id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_wvp_granted_by FOREIGN KEY (granted_by) REFERENCES users (user_id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    INDEX idx_wvp_user_id (user_id),
+    INDEX idx_wvp_warehouse_id (warehouse_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
