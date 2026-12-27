@@ -2,11 +2,13 @@ package com.warehouse.inventory.service;
 
 import com.warehouse.inventory.dto.CreateUserRequest;
 import com.warehouse.inventory.dto.UserResponse;
+import com.warehouse.inventory.entity.PasswordResetToken;
 import com.warehouse.inventory.entity.Role;
 import com.warehouse.inventory.entity.User;
 import com.warehouse.inventory.exception.BadRequestException;
 import com.warehouse.inventory.exception.DuplicateResourceException;
 import com.warehouse.inventory.exception.ReferentialIntegrityException;
+import com.warehouse.inventory.repository.PasswordResetTokenRepository;
 import com.warehouse.inventory.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,17 +31,23 @@ class UserServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private PasswordResetTokenRepository tokenRepository;
+
+    @Mock
+    private EmailService emailService;
+
     private PasswordEncoder passwordEncoder;
     private UserService userService;
 
     @BeforeEach
     void setUp() {
         passwordEncoder = new BCryptPasswordEncoder();
-        userService = new UserService(userRepository, passwordEncoder);
+        userService = new UserService(userRepository, passwordEncoder, tokenRepository, emailService);
     }
 
     @Test
-    void createUser_hashesPasswordWithBcrypt() {
+    void createUser_hashesPasswordWithBcrypt_andSendsInviteEmail() {
         CreateUserRequest req = new CreateUserRequest();
         req.setFullName("Maya Lin");
         req.setUsername("maya.lin");
@@ -47,6 +56,7 @@ class UserServiceTest {
         req.setConfirmPassword("Secret@123");
         req.setRole(Role.STOREKEEPER);
         req.setActive(true);
+        req.setSendInviteEmail(true);
 
         when(userRepository.existsByUsernameIgnoreCase("maya.lin")).thenReturn(false);
         when(userRepository.existsByEmailIgnoreCase("maya@warehouse.com")).thenReturn(false);
@@ -64,6 +74,31 @@ class UserServiceTest {
                 !u.getPasswordHash().equals("Secret@123")
                         && passwordEncoder.matches("Secret@123", u.getPasswordHash())
         ));
+        verify(tokenRepository).save(any(PasswordResetToken.class));
+        verify(emailService).sendNewAccountPasswordChangeEmail(any(User.class), anyString());
+    }
+
+    @Test
+    void createUser_withoutPasswordWhenInviteEnabled_generatesTempPasswordAndEmails() {
+        CreateUserRequest req = new CreateUserRequest();
+        req.setFullName("Auto Storekeeper");
+        req.setUsername("auto.store");
+        req.setEmail("autostore@warehouse.com");
+        req.setRole(Role.STOREKEEPER);
+        req.setSendInviteEmail(true);
+
+        when(userRepository.existsByUsernameIgnoreCase("auto.store")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("autostore@warehouse.com")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setUserId(11L);
+            return u;
+        });
+
+        UserResponse response = userService.create(req);
+
+        assertEquals(11L, response.getUserId());
+        verify(emailService).sendNewAccountPasswordChangeEmail(argThat(u -> u.getUsername().equals("auto.store")), anyString());
     }
 
     @Test

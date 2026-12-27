@@ -8,29 +8,26 @@
         </div>
         <div>
           <h1>Warehouse Inventory</h1>
-          <p>Stock Movement Management System</p>
+          <p>Storekeeper Operations Portal</p>
         </div>
       </div>
 
       <div class="brand-highlights">
-        <h2>Centralized Storekeeping &amp; Inventory Control</h2>
+        <h2>Daily Storekeeping &amp; Stock Operations</h2>
         <p class="lead">
-          Secure role-based operations for Inventory Controllers and Storekeepers with
-          real-time stock ledger tracking, receipt &amp; issue validation, and low-stock monitoring.
+          Sign in as a Storekeeper to record incoming stock receipts, issue stock with
+          real-time availability protection, and monitor low-stock alerts.
         </p>
         <ul class="feature-list">
-          <li><mat-icon>verified_user</mat-icon> Role-based access control (ADMIN &amp; STOREKEEPER)</li>
-          <li><mat-icon>sync_alt</mat-icon> Append-only stock movement ledger &amp; audit trail</li>
-          <li><mat-icon>shield</mat-icon> Concurrency-safe negative stock prevention</li>
+          <li><mat-icon>add_box</mat-icon> Record supplier stock receipts &amp; deliveries</li>
+          <li><mat-icon>outbox</mat-icon> Issue stock with concurrency-safe balance checks</li>
+          <li><mat-icon>assessment</mat-icon> Track movement ledger &amp; low-stock reports</li>
         </ul>
       </div>
 
       <div class="demo-box">
-        <div class="demo-title">Seeded Accounts (Click to Autofill)</div>
+        <div class="demo-title">Storekeeper Demo Account (Click to Autofill)</div>
         <div class="demo-actions">
-          <button type="button" class="demo-chip" (click)="fillDemoCredentials('admin', 'Admin@123')">
-            <strong>ADMIN</strong> &bull; admin / Admin&#64;123
-          </button>
           <button type="button" class="demo-chip" (click)="fillDemoCredentials('storekeeper', 'Store@123')">
             <strong>STOREKEEPER</strong> &bull; storekeeper / Store&#64;123
           </button>
@@ -45,8 +42,8 @@
           <mat-icon>warehouse</mat-icon>
           <span>Warehouse Inventory</span>
         </div>
-        <h2>Sign in to your account</h2>
-        <p>Enter your username or email and password to continue</p>
+        <h2>Storekeeper Sign In</h2>
+        <p>Enter your username or email and password to access operations</p>
       </div>
 
       <div *ngIf="errorMessage()" class="error-banner" role="alert">
@@ -61,7 +58,7 @@
           <input
             matInput
             formControlName="usernameOrEmail"
-            placeholder="e.g., admin or admin@warehouse.com"
+            placeholder="e.g., storekeeper or storekeeper@warehouse.com"
             autocomplete="username"
           />
           <mat-error *ngIf="form.controls.usernameOrEmail.hasError('required')">
@@ -95,6 +92,7 @@
 
         <div class="form-options">
           <mat-checkbox formControlName="rememberMe" color="primary">Remember me</mat-checkbox>
+          <a routerLink="/forgot-password" class="auth-link">Forgot password?</a>
         </div>
 
         <button
@@ -108,6 +106,18 @@
           <span *ngIf="loading()">Authenticating...</span>
         </button>
       </form>
+
+      <div class="portal-footer">
+        <div class="footer-row">
+          <span>Need a Storekeeper account?</span>
+          <a routerLink="/register" class="auth-link strong">Register here</a>
+        </div>
+        <div class="portal-divider"></div>
+        <a routerLink="/admin/login" class="admin-switch-link">
+          <mat-icon>admin_panel_settings</mat-icon>
+          <span>Inventory Controller / Admin Portal Login &rarr;</span>
+        </a>
+      </div>
     </div>
   </div>
 </div>

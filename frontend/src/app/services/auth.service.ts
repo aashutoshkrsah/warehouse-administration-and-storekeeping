@@ -1,12 +1,15 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, catchError, firstValueFrom, map, of, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   ChangePasswordRequest,
+  ConfirmResetPasswordRequest,
   LoginRequest,
   LoginResponse,
+  RegisterRequest,
+  ResetTokenValidationResponse,
   User
 } from '../models/warehouse.models';
 
@@ -51,7 +54,8 @@ export class AuthService {
   }
 
   login(payload: LoginRequest): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${this.baseUrl}/login`, payload).pipe(
+    const endpoint = payload.portal === 'ADMIN' ? `${this.baseUrl}/admin/login` : `${this.baseUrl}/login`;
+    return this.http.post<LoginResponse>(endpoint, payload).pipe(
       tap(res => {
         this.storeToken(res.token, payload.rememberMe);
         this._currentUser.set(res.user);
@@ -59,13 +63,31 @@ export class AuthService {
     );
   }
 
+  register(payload: RegisterRequest): Observable<User> {
+    return this.http.post<User>(`${this.baseUrl}/register`, payload);
+  }
+
+  forgotPassword(emailOrUsername: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/forgot-password`, { emailOrUsername });
+  }
+
+  validateResetToken(token: string): Observable<ResetTokenValidationResponse> {
+    const params = new HttpParams().set('token', token);
+    return this.http.get<ResetTokenValidationResponse>(`${this.baseUrl}/reset-password/validate`, { params });
+  }
+
+  confirmResetPassword(payload: ConfirmResetPasswordRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/reset-password`, payload);
+  }
+
   logout(): void {
+    const wasAdmin = this.isAdmin();
     const token = this.getToken();
     if (token) {
       this.http.post(`${this.baseUrl}/logout`, {}).subscribe({ error: () => {} });
     }
     this.clearSession();
-    this.router.navigate(['/login']);
+    this.router.navigate([wasAdmin ? '/admin/login' : '/login']);
   }
 
   refreshCurrentUser(): Observable<User> {

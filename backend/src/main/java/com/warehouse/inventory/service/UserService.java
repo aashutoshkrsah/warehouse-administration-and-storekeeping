@@ -4,32 +4,48 @@ import com.warehouse.inventory.dto.CreateUserRequest;
 import com.warehouse.inventory.dto.ResetPasswordRequest;
 import com.warehouse.inventory.dto.UpdateUserRequest;
 import com.warehouse.inventory.dto.UserResponse;
+import com.warehouse.inventory.entity.PasswordResetToken;
 import com.warehouse.inventory.entity.Role;
 import com.warehouse.inventory.entity.User;
 import com.warehouse.inventory.exception.BadRequestException;
 import com.warehouse.inventory.exception.DuplicateResourceException;
 import com.warehouse.inventory.exception.ReferentialIntegrityException;
 import com.warehouse.inventory.exception.ResourceNotFoundException;
+import com.warehouse.inventory.repository.PasswordResetTokenRepository;
 import com.warehouse.inventory.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Service
 public class UserService {
 
     private static final Pattern PASSWORD_POLICY = Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,100}$");
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetTokenRepository tokenRepository;
+    private final EmailService emailService;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            PasswordResetTokenRepository tokenRepository,
+            EmailService emailService
+    ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tokenRepository = tokenRepository;
+        this.emailService = emailService;
     }
 
     @Transactional(readOnly = true)
@@ -62,20 +78,36 @@ public class UserService {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException("Email '" + email + "' is already registered.");
         }
-        if (!request.getPassword().equals(request.getConfirmPassword())) {
-            throw new BadRequestException("Password and confirm password do not match.");
+
+        String rawPassword = request.getPassword();
+        if (rawPassword == null || rawPassword.isBlank()) {
+            if (!request.isSendInviteEmail()) {
+                throw new BadRequestException("Password is required when invite email is disabled.");
+            }
+            rawPassword = generateTemporaryPassword();
+        } else {
+            if (!rawPassword.equals(request.getConfirmPassword())) {
+                throw new BadRequestException("Password and confirm password do not match.");
+            }
+            validatePasswordStrength(rawPassword);
         }
-        validatePasswordStrength(request.getPassword());
 
         User user = new User();
         user.setFullName(request.getFullName().trim());
         user.setUsername(username);
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setRole(request.getRole());
         user.setActive(request.isActive());
 
-        return toResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+
+        if (request.isSendInviteEmail()) {
+            String tokenValue = createTokenForUser(saved, 24 * 60);
+            emailService.sendNewAccountPasswordChangeEmail(saved, tokenValue);
+        }
+
+        return toResponse(saved);
     }
 
     @Transactional
@@ -141,6 +173,21 @@ public class UserService {
         userRepository.save(user);
     }
 
+    public String createTokenForUser(User user, long expiryMinutes) {
+        tokenRepository.invalidateActiveTokensForUser(user.getUserId());
+        byte[] bytes = new byte[24];
+        SECURE_RANDOM.nextBytes(bytes);
+        String tokenStr = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
+        PasswordResetToken resetToken = new PasswordResetToken();
+        resetToken.setUser(user);
+        resetToken.setToken(tokenStr);
+        resetToken.setExpiresAt(LocalDateTime.now().plusMinutes(expiryMinutes));
+        resetToken.setUsed(false);
+        tokenRepository.save(resetToken);
+        return tokenStr;
+    }
+
     public void validatePasswordStrength(String password) {
         if (password == null || !PASSWORD_POLICY.matcher(password).matches()) {
             throw new BadRequestException("Password must be at least 8 characters and include uppercase, lowercase, and a number.");
@@ -157,6 +204,10 @@ public class UserService {
         dto.setActive(user.isActive());
         dto.setCreatedAt(user.getCreatedAt());
         return dto;
+    }
+
+    private String generateTemporaryPassword() {
+        return "Tmp@" + UUID.randomUUID().toString().replace("-", "").substring(0, 10) + "9aZ";
     }
 
     private User findEntity(Long id) {

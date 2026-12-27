@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { User, UserRole } from '../../models/warehouse.models';
@@ -12,10 +13,19 @@ import { UserService } from '../../services/user.service';
 import { NotificationService } from '../../services/notification.service';
 import { extractApiErrorMessage } from '../../core/utils/api-error.util';
 
-function matchPasswords(group: AbstractControl): ValidationErrors | null {
-  const p = group.get('password')?.value;
-  const c = group.get('confirmPassword')?.value;
-  if (p && c && p !== c) return { passwordMismatch: true };
+function matchOptionalPasswords(group: AbstractControl): ValidationErrors | null {
+  const p = group.get('password')?.value || '';
+  const c = group.get('confirmPassword')?.value || '';
+  const sendInvite = group.get('sendInviteEmail')?.value;
+  if (!p && !c && sendInvite) {
+    return null;
+  }
+  if (p && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,100}$/.test(p)) {
+    return { weakPassword: true };
+  }
+  if (p !== c) {
+    return { passwordMismatch: true };
+  }
   return null;
 }
 
@@ -29,11 +39,12 @@ function matchPasswords(group: AbstractControl): ValidationErrors | null {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatCheckboxModule,
     MatButtonModule,
     MatIconModule
   ],
   template: `
-    <h2 mat-dialog-title>{{ isEdit ? 'Edit User Account' : 'Add New User' }}</h2>
+    <h2 mat-dialog-title>{{ isEdit ? 'Edit User Account' : 'Add / Register New User' }}</h2>
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content class="dialog-grid">
         <div *ngIf="errorMessage()" class="error-banner full-span">{{ errorMessage() }}</div>
@@ -59,24 +70,33 @@ function matchPasswords(group: AbstractControl): ValidationErrors | null {
         </mat-form-field>
 
         <ng-container *ngIf="!isEdit">
+          <div class="full-span invite-box">
+            <mat-checkbox formControlName="sendInviteEmail" color="primary">
+              Send email with password-change link to this user
+            </mat-checkbox>
+            <div class="invite-hint" *ngIf="form.controls.sendInviteEmail.value">
+              Leave password blank to auto-generate a temporary password, or set an initial password below. The user will receive an email link to set/change their password.
+            </div>
+          </div>
+
           <mat-form-field appearance="outline">
-            <mat-label>Password</mat-label>
+            <mat-label>{{ form.controls.sendInviteEmail.value ? 'Initial Password (Optional)' : 'Password *' }}</mat-label>
             <input matInput [type]="hidePass() ? 'password' : 'text'" formControlName="password" />
             <button mat-icon-button matSuffix type="button" (click)="hidePass.set(!hidePass())">
               <mat-icon>{{ hidePass() ? 'visibility_off' : 'visibility' }}</mat-icon>
             </button>
             <mat-hint>8+ chars, upper, lower &amp; number</mat-hint>
-            <mat-error *ngIf="form.controls.password.hasError('required')">Password is required</mat-error>
-            <mat-error *ngIf="form.controls.password.hasError('pattern')">Needs 8+ chars, upper, lower &amp; number</mat-error>
           </mat-form-field>
 
           <mat-form-field appearance="outline">
-            <mat-label>Confirm Password</mat-label>
+            <mat-label>{{ form.controls.sendInviteEmail.value ? 'Confirm Password (Optional)' : 'Confirm Password *' }}</mat-label>
             <input matInput [type]="hidePass() ? 'password' : 'text'" formControlName="confirmPassword" />
-            <mat-error *ngIf="form.controls.confirmPassword.hasError('required')">Confirm password is required</mat-error>
           </mat-form-field>
 
-          <div *ngIf="form.hasError('passwordMismatch') && form.controls.confirmPassword.touched" class="mismatch full-span">
+          <div *ngIf="form.hasError('weakPassword') && form.controls.password.touched" class="mismatch full-span">
+            Password must be at least 8 characters with uppercase, lowercase, and a number.
+          </div>
+          <div *ngIf="form.hasError('passwordMismatch') && (form.controls.confirmPassword.touched || form.controls.password.touched)" class="mismatch full-span">
             Passwords do not match.
           </div>
         </ng-container>
@@ -84,8 +104,8 @@ function matchPasswords(group: AbstractControl): ValidationErrors | null {
         <mat-form-field appearance="outline">
           <mat-label>Role</mat-label>
           <mat-select formControlName="role">
-            <mat-option value="ADMIN">ADMIN (Inventory Controller)</mat-option>
             <mat-option value="STOREKEEPER">STOREKEEPER</mat-option>
+            <mat-option value="ADMIN">ADMIN (Inventory Controller)</mat-option>
           </mat-select>
         </mat-form-field>
 
@@ -111,10 +131,22 @@ function matchPasswords(group: AbstractControl): ValidationErrors | null {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      min-width: 480px;
+      min-width: 500px;
       padding-top: 8px;
     }
     .full-span { grid-column: 1 / -1; }
+    .invite-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .invite-hint {
+      font-size: 12px;
+      color: #475569;
+      margin: 4px 0 0 28px;
+      line-height: 1.4;
+    }
     .mismatch { color: #dc3545; font-size: 12px; font-weight: 500; }
     @media (max-width: 560px) {
       .dialog-grid { grid-template-columns: 1fr; min-width: 260px; }
@@ -135,11 +167,12 @@ export class UserDialogComponent implements OnInit {
     fullName: ['', [Validators.required, Validators.maxLength(150)]],
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(80), Validators.pattern(/^[a-zA-Z0-9._-]+$/)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
-    password: ['', [Validators.required, Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,100}$/)]],
-    confirmPassword: ['', Validators.required],
+    password: [''],
+    confirmPassword: [''],
     role: ['STOREKEEPER' as UserRole, Validators.required],
-    active: [true, Validators.required]
-  }, { validators: matchPasswords });
+    active: [true, Validators.required],
+    sendInviteEmail: [true]
+  }, { validators: matchOptionalPasswords });
 
   constructor(
     public readonly dialogRef: MatDialogRef<UserDialogComponent>,
@@ -150,8 +183,6 @@ export class UserDialogComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.isEdit && this.data) {
-      this.form.controls.password.clearValidators();
-      this.form.controls.confirmPassword.clearValidators();
       this.form.clearValidators();
       this.form.patchValue({
         fullName: this.data.fullName,
@@ -166,10 +197,15 @@ export class UserDialogComponent implements OnInit {
 
   submit(): void {
     if (this.form.invalid) return;
+    const raw = this.form.getRawValue();
+    if (!this.isEdit && !raw.sendInviteEmail && !raw.password) {
+      this.errorMessage.set('Password is required when invite email is disabled.');
+      return;
+    }
+
     this.saving.set(true);
     this.errorMessage.set(null);
 
-    const raw = this.form.getRawValue();
     if (this.isEdit && this.data) {
       this.userService.update(this.data.userId, {
         fullName: (raw.fullName || '').trim(),
@@ -188,17 +224,23 @@ export class UserDialogComponent implements OnInit {
         }
       });
     } else {
+      const sendInvite = Boolean(raw.sendInviteEmail);
       this.userService.create({
         fullName: (raw.fullName || '').trim(),
         username: (raw.username || '').trim(),
         email: (raw.email || '').trim(),
-        password: raw.password || '',
-        confirmPassword: raw.confirmPassword || '',
+        password: raw.password?.trim() || undefined,
+        confirmPassword: raw.confirmPassword?.trim() || undefined,
         role: raw.role || 'STOREKEEPER',
-        active: Boolean(raw.active)
+        active: Boolean(raw.active),
+        sendInviteEmail: sendInvite
       }).subscribe({
         next: () => {
-          this.notification.success('User account created.');
+          this.notification.success(
+            sendInvite
+              ? 'User created and password-change email sent.'
+              : 'User account created.'
+          );
           this.dialogRef.close(true);
         },
         error: err => {

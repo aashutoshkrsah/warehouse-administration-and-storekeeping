@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -19,6 +19,7 @@ import { extractApiErrorMessage } from '../../core/utils/api-error.util';
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    RouterLink,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
@@ -68,11 +69,12 @@ export class LoginComponent {
     this.authService.login({
       usernameOrEmail: raw.usernameOrEmail.trim(),
       password: raw.password,
-      rememberMe: raw.rememberMe
+      rememberMe: raw.rememberMe,
+      portal: 'STOREKEEPER'
     }).subscribe({
       next: res => {
         this.loading.set(false);
-        this.notification.success(`Welcome back, ${res.user.fullName} (${res.user.role}).`);
+        this.notification.success(`Welcome back, ${res.user.fullName}.`);
         this.router.navigate(['/dashboard']);
       },
       error: err => {

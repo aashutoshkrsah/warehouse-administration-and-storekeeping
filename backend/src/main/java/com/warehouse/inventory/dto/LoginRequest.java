@@ -1,6 +1,7 @@
 package com.warehouse.inventory.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.warehouse.inventory.entity.Role;
 import jakarta.validation.constraints.NotBlank;
 
 public class LoginRequest {
@@ -13,6 +14,8 @@ public class LoginRequest {
     private String password;
 
     private boolean rememberMe;
+
+    private Role portal;
 
     public String getUsernameOrEmail() {
         return usernameOrEmail;
@@ -36,5 +39,13 @@ public class LoginRequest {
 
     public void setRememberMe(boolean rememberMe) {
         this.rememberMe = rememberMe;
+    }
+
+    public Role getPortal() {
+        return portal;
+    }
+
+    public void setPortal(Role portal) {
+        this.portal = portal;
     }
 }

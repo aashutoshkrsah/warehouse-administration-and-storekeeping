@@ -13,14 +13,20 @@ A full-stack, role-based enterprise web application for warehouse administration
 
 ---
 
-## Seeded Accounts & Authentication
+## Seeded Accounts & Separate Portals
+
+The application separates normal Storekeeper access from Administrator access:
+
+- **Storekeeper Login Portal**: `http://localhost:4200/login` (with links to **Register** `/register` and **Forgot Password** `/forgot-password`)
+- **Admin Login Portal**: `http://localhost:4200/admin/login` (restricted to `ADMIN` accounts, with **Forgot Password** `/forgot-password`)
+- **Change Password**: Available to all authenticated users at `/change-password` and `/profile`
 
 Two default user accounts are automatically initialized on startup with BCrypt-hashed passwords:
 
-| Role | Username | Email | Password | Access Scope |
-|---|---|---|---|---|
-| **ADMIN** (Inventory Controller) | `admin` | `admin@warehouse.com` | `Admin@123` | Full dashboard, master data CRUD, stock operations, reports, and User Management |
-| **STOREKEEPER** | `storekeeper` | `storekeeper@warehouse.com` | `Store@123` | Operational dashboard, read-only inventory lookup, stock receipts, stock issues, movements, and reports |
+| Role | Portal | Username | Email | Password | Access Scope |
+|---|---|---|---|---|---|
+| **ADMIN** (Inventory Controller) | `/admin/login` | `admin` | `admin@warehouse.com` | `Admin@123` | Full dashboard, master data CRUD, stock operations, reports, and User Management (sends password-setup invite emails) |
+| **STOREKEEPER** | `/login` | `storekeeper` | `storekeeper@warehouse.com` | `Store@123` | Operational dashboard, read-only inventory lookup, stock receipts, stock issues, movements, and reports |
 
 > Change these passwords after logging in via **My Profile → Change Password** or **User Management**.
 
@@ -28,7 +34,10 @@ Two default user accounts are automatically initialized on startup with BCrypt-h
 
 ## Key Features & Role-Based Permissions
 
-- **JWT Authentication & Spring Security**: Login via username or email, BCrypt password hashing, Remember Me token lifetimes, Angular route & role guards, dynamic role-based sidebar and header, and HTTP `401`/`403` enforcement on all protected APIs.
+- **JWT Authentication, Registration & Email Password Flows**:
+  - Separate Storekeeper (`/login`) and Admin (`/admin/login`) login portals enforced on both Angular and Spring Security.
+  - Public Storekeeper self-registration (`/register`) and Admin-created user provisioning with **automated Gmail SMTP invite email** containing a one-time `/reset-password?token=...` link so the new Storekeeper sets/changes their password.
+  - **Forgot Password** (`/forgot-password`) and **Reset Password** (`/reset-password`) via expiring email tokens, plus authenticated **Change Password** (`/change-password` / `/profile`) for both roles.
 - **Role-Specific Dashboards**:
   - **Admin Dashboard**: `Total Items`, `Total Stock Value`, `Low Stock Count`, `Recent Movements`, `Low Stock Alerts`, `Stock by Item / Warehouse` chart, `Inventory Overview` donut chart, and Quick Actions.
   - **Storekeeper Dashboard**: `Total Items`, `Available Stock`, `Stock Receipts`, `Stock Issues`, `Low Stock Alerts`, `Recent Stock Movements`, `Recent Receipts`, `Recent Issues`, and operational Quick Actions.
@@ -101,13 +110,16 @@ Two default user accounts are automatically initialized on startup with BCrypt-h
 - Node.js 20+ and npm 10+
 - MySQL 8.0 running on `localhost:3306`
 
-### 2. Configure MySQL Credentials
-Create `backend/src/main/resources/application-local.properties` (git-ignored) or set `DB_USERNAME` / `DB_PASSWORD` environment variables:
+### 2. Configure MySQL & Gmail SMTP Credentials
+Create `backend/src/main/resources/application-local.properties` (git-ignored) or set environment variables (`DB_USERNAME`, `DB_PASSWORD`, `MAIL_USERNAME`, `MAIL_PASSWORD`):
 ```properties
 spring.datasource.username=root
 spring.datasource.password=YOUR_MYSQL_PASSWORD
+
+spring.mail.username=YOUR_GMAIL_ADDRESS
+spring.mail.password=YOUR_GMAIL_APP_PASSWORD
 ```
-On startup, Spring Boot automatically creates `warehouse_inventory_db` if missing, executes `schema.sql` to ensure all 8 InnoDB tables and indexes exist, runs idempotent `data.sql`, and seeds the default Admin and Storekeeper accounts.
+On startup, Spring Boot creates `warehouse_inventory_db` if missing, ensures all InnoDB tables (including `users` and `password_reset_tokens`) and indexes exist, runs idempotent `data.sql`, and seeds the default Admin and Storekeeper accounts.
 
 ### 3. Run the Backend (`http://localhost:8080`)
 ```bash

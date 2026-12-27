@@ -207,6 +207,69 @@
   display: inline-block;
 }
 
+.auth-link {
+  font-size: 13px;
+  color: var(--primary-blue);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.auth-link.strong {
+  font-weight: 600;
+}
+
+.portal-footer {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.portal-divider {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.admin-switch-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--primary-navy);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-switch-link:hover {
+  background: #eff6ff;
+  border-color: var(--primary-blue);
+}
+
+.admin-switch-link mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--primary-blue);
+}
+
 @media (max-width: 820px) {
   .login-container {
     grid-template-columns: 1fr;

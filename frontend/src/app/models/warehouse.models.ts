@@ -15,6 +15,7 @@ export interface LoginRequest {
   usernameOrEmail: string;
   password: string;
   rememberMe: boolean;
+  portal?: UserRole;
 }
 
 export interface LoginResponse {
@@ -24,14 +25,40 @@ export interface LoginResponse {
   user: User;
 }
 
-export interface CreateUserRequest {
+export interface RegisterRequest {
   fullName: string;
   username: string;
   email: string;
   password: string;
   confirmPassword: string;
+}
+
+export interface ForgotPasswordRequest {
+  emailOrUsername: string;
+}
+
+export interface ConfirmResetPasswordRequest {
+  token: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ResetTokenValidationResponse {
+  valid: boolean;
+  username: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface CreateUserRequest {
+  fullName: string;
+  username: string;
+  email: string;
+  password?: string;
+  confirmPassword?: string;
   role: UserRole;
   active: boolean;
+  sendInviteEmail?: boolean;
 }
 
 export interface UpdateUserRequest {

@@ -1,17 +1,18 @@
 # Verification & Test Report
 
 ## 1. Unit Tests (`mvn test`)
-- **Suites:** `StockServicesTest` (`5/5` passed) and `UserServiceTest` (`4/4` passed) — **Total: `9/9` passed** (`0` failures, `0` errors)
+- **Suites:** `StockServicesTest` (`5/5` passed) and `UserServiceTest` (`5/5` passed) — **Total: `10/10` passed** (`0` failures, `0` errors)
 - **Covered Cases:**
   1. `createReceipt_savesReceiptAndCorrespondingMovement` — verifies `StockReceipt` persistence, automatic `StockMovement` creation with `RECEIPT`, and calculated `availableStockAfter`.
   2. `createIssue_sufficientStock_savesIssueAndMovement` — verifies `StockIssue` persistence, `ISSUE` movement creation, and balance reduction.
   3. `createIssue_insufficientStock_rejectsWithExactMessageAndSavesNothing` — verifies `"Insufficient stock. Available quantity: 20."` exception and confirms neither `StockIssue` nor `StockMovement` is saved.
   4. `deleteCategory_referencedByItems_throwsReferentialIntegrityException` — verifies `ReferentialIntegrityException` when deleting a category in use.
   5. `createCategory_duplicateName_throwsDuplicateResourceException` — verifies duplicate category rejection.
-  6. `createUser_hashesPasswordWithBcrypt` — verifies BCrypt hashing of created user passwords.
-  7. `createUser_duplicateEmail_throwsDuplicateResourceException` — verifies duplicate user email rejection.
-  8. `updateStatus_selfDeactivation_rejected` — verifies Admins cannot deactivate their own account.
-  9. `updateStatus_lastActiveAdmin_rejected` — verifies the last active Admin cannot be deactivated.
+  6. `createUser_hashesPasswordWithBcrypt_andSendsInviteEmail` — verifies BCrypt hashing and invite token + email dispatch.
+  7. `createUser_withoutPasswordWhenInviteEnabled_generatesTempPasswordAndEmails` — verifies temporary password generation when Admin sends an email setup link.
+  8. `createUser_duplicateEmail_throwsDuplicateResourceException` — verifies duplicate user email rejection.
+  9. `updateStatus_selfDeactivation_rejected` — verifies Admins cannot deactivate their own account.
+  10. `updateStatus_lastActiveAdmin_rejected` — verifies the last active Admin cannot be deactivated.
 
 ## 2. Live Spring Boot + MySQL 8.0 API & Concurrency Integration Tests
 Executed against live `Spring Boot 3.4.5` (`http://localhost:8080/api`) connected to `MySQL 8.0.42` (`warehouse_inventory_db`) and Angular dev server (`http://localhost:4200` returning HTTP `200`).

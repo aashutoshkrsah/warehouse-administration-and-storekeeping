@@ -1,15 +1,23 @@
 package com.warehouse.inventory.service;
 
 import com.warehouse.inventory.dto.ChangePasswordRequest;
+import com.warehouse.inventory.dto.ConfirmResetPasswordRequest;
+import com.warehouse.inventory.dto.ForgotPasswordRequest;
 import com.warehouse.inventory.dto.LoginRequest;
 import com.warehouse.inventory.dto.LoginResponse;
+import com.warehouse.inventory.dto.RegisterRequest;
 import com.warehouse.inventory.dto.UserResponse;
+import com.warehouse.inventory.entity.PasswordResetToken;
+import com.warehouse.inventory.entity.Role;
 import com.warehouse.inventory.entity.User;
 import com.warehouse.inventory.exception.BadRequestException;
+import com.warehouse.inventory.exception.DuplicateResourceException;
 import com.warehouse.inventory.exception.ResourceNotFoundException;
+import com.warehouse.inventory.repository.PasswordResetTokenRepository;
 import com.warehouse.inventory.repository.UserRepository;
 import com.warehouse.inventory.security.CustomUserDetails;
 import com.warehouse.inventory.security.JwtService;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -19,27 +27,37 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Map;
+
 @Service
 public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final PasswordResetTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final UserService userService;
+    private final EmailService emailService;
 
     public AuthService(
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
+            PasswordResetTokenRepository tokenRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            UserService userService
+            UserService userService,
+            EmailService emailService
     ) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
+        this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.userService = userService;
+        this.emailService = emailService;
     }
 
     @Transactional(readOnly = true)
@@ -56,11 +74,87 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(key, request.getPassword())
         );
 
+        if (request.getPortal() != null && user.getRole() != request.getPortal()) {
+            if (request.getPortal() == Role.ADMIN) {
+                throw new AccessDeniedException("Access denied. This portal is restricted to Administrators.");
+            } else {
+                throw new AccessDeniedException("Administrator accounts must sign in through the Admin Login portal.");
+            }
+        }
+
         CustomUserDetails principal = (CustomUserDetails) auth.getPrincipal();
         String token = jwtService.generateToken(principal, request.isRememberMe());
         long expiresIn = jwtService.getExpirationSeconds(request.isRememberMe());
 
         return new LoginResponse(token, "Bearer", expiresIn, userService.toResponse(user));
+    }
+
+    @Transactional
+    public UserResponse registerStorekeeper(RegisterRequest request) {
+        String username = request.getUsername().trim().toLowerCase(Locale.ROOT);
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
+            throw new DuplicateResourceException("Username '" + username + "' is already taken.");
+        }
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new DuplicateResourceException("Email '" + email + "' is already registered.");
+        }
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            throw new BadRequestException("Password and confirm password do not match.");
+        }
+        userService.validatePasswordStrength(request.getPassword());
+
+        User user = new User();
+        user.setFullName(request.getFullName().trim());
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setRole(Role.STOREKEEPER);
+        user.setActive(true);
+
+        User saved = userRepository.save(user);
+        emailService.sendRegistrationWelcomeEmail(saved);
+        return userService.toResponse(saved);
+    }
+
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request) {
+        String key = request.getEmailOrUsername().trim();
+        userRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase(key, key)
+                .filter(User::isActive)
+                .ifPresent(user -> {
+                    String token = userService.createTokenForUser(user, 30);
+                    emailService.sendPasswordResetEmail(user, token);
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> validateResetToken(String token) {
+        PasswordResetToken resetToken = findValidToken(token);
+        User user = resetToken.getUser();
+        return Map.of(
+                "valid", true,
+                "username", user.getUsername(),
+                "email", user.getEmail(),
+                "role", user.getRole().name()
+        );
+    }
+
+    @Transactional
+    public void confirmResetPassword(ConfirmResetPasswordRequest request) {
+        PasswordResetToken resetToken = findValidToken(request.getToken());
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BadRequestException("New password and confirm password do not match.");
+        }
+        userService.validatePasswordStrength(request.getNewPassword());
+
+        User user = resetToken.getUser();
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        resetToken.setUsed(true);
+        tokenRepository.save(resetToken);
     }
 
     @Transactional(readOnly = true)
@@ -88,5 +182,21 @@ public class AuthService {
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
+    }
+
+    private PasswordResetToken findValidToken(String rawToken) {
+        String token = rawToken != null ? rawToken.trim() : "";
+        if (token.isEmpty()) {
+            throw new BadRequestException("Reset token is missing.");
+        }
+        PasswordResetToken resetToken = tokenRepository.findByTokenWithUser(token)
+                .orElseThrow(() -> new BadRequestException("Password reset link is invalid or has expired."));
+        if (resetToken.isUsed() || resetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Password reset link is invalid or has expired.");
+        }
+        if (!resetToken.getUser().isActive()) {
+            throw new DisabledException("Your account is deactivated. Please contact an administrator.");
+        }
+        return resetToken;
     }
 }

@@ -69,7 +69,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        return buildError(HttpStatus.FORBIDDEN, "Access denied. Insufficient permissions for this operation.", request.getRequestURI(), null);
+        String msg = (ex.getMessage() != null && !ex.getMessage().isBlank())
+                ? ex.getMessage()
+                : "Access denied. Insufficient permissions for this operation.";
+        return buildError(HttpStatus.FORBIDDEN, msg, request.getRequestURI(), null);
     }
 
     @ExceptionHandler(Exception.class)

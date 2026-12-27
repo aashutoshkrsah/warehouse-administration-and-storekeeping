@@ -23,17 +23,17 @@ public class CreateUserRequest {
     @Size(max = 150, message = "Email must not exceed 150 characters")
     private String email;
 
-    @NotBlank(message = "Password is required")
-    @Size(min = 8, max = 100, message = "Password must be at least 8 characters")
+    @Size(max = 100, message = "Password must not exceed 100 characters")
     private String password;
 
-    @NotBlank(message = "Confirm password is required")
     private String confirmPassword;
 
     @NotNull(message = "Role is required")
     private Role role;
 
     private boolean active = true;
+
+    private boolean sendInviteEmail = true;
 
     public String getFullName() {
         return fullName;
@@ -89,5 +89,13 @@ public class CreateUserRequest {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public boolean isSendInviteEmail() {
+        return sendInviteEmail;
+    }
+
+    public void setSendInviteEmail(boolean sendInviteEmail) {
+        this.sendInviteEmail = sendInviteEmail;
     }
 }

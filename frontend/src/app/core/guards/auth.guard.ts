@@ -4,14 +4,16 @@ import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
 import { UserRole } from '../../models/warehouse.models';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
   if (authService.isAuthenticated()) {
     return true;
   }
-  return router.createUrlTree(['/login']);
+  const adminPaths = ['/users', '/categories', '/warehouses', '/suppliers'];
+  const isAdminTarget = adminPaths.some(p => state.url.startsWith(p));
+  return router.createUrlTree([isAdminTarget ? '/admin/login' : '/login']);
 };
 
 export const guestGuard: CanActivateFn = () => {
@@ -31,7 +33,7 @@ export const roleGuard: CanActivateFn = (route) => {
 
   const user = authService.currentUser();
   if (!user || !authService.isAuthenticated()) {
-    return router.createUrlTree(['/login']);
+    return router.createUrlTree(['/admin/login']);
   }
 
   const allowedRoles = (route.data?.['roles'] as UserRole[] | undefined) || [];
